@@ -779,6 +779,10 @@ public class SlurmJob extends EngineJob {
 								jobStep.get().setJobStepState(JobStepState.RUNNING);
 
 							}
+							if (!JobStepState.COMPLETED.equals(jobStep.get().getJobStepState())
+									&& !JobStepState.CLOSED.equals(jobStep.get().getJobStepState())) {
+								jobStep.get().setJobStepState(JobStepState.COMPLETED);
+							}
 							success = Boolean.TRUE;
 						} else if (jobState.equals(JobStepState.FAILED)) {
 
@@ -800,10 +804,6 @@ public class SlurmJob extends EngineJob {
 							success = Boolean.TRUE;
 						}
 
-							// Mark closed job steps as completed
-							if (!JobStepState.CLOSED.equals(jobStep.get().getJobStepState())) {
-								jobStep.get().setJobStepState(JobStepState.COMPLETED);
-							}
 
 							// Removing unnecessary component products and delete the main product if it has no more components
 							// or files
@@ -911,7 +911,7 @@ public class SlurmJob extends EngineJob {
 		Path path = Path.of(fName);		
 		File aFile = path.toFile();
 		String log = "";
-		if (aFile.exists() && aFile.canRead()) {
+		if (aFile.exists() && aFile.canRead() && aFile.length() > 0) {
 			try {
 				log = Files.readString(path);
 				jobStep.setProcessingStdOut(log);
@@ -927,6 +927,37 @@ public class SlurmJob extends EngineJob {
 			try {
 				err = Files.readString(path);
 				jobStep.setProcessingStdErr(err);
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+		}
+	}
+
+	/**
+	 * Delete the log files of jobStep from Slurm temporary path
+	 * 
+	 * @param jobStep
+	 */
+	protected void deleteJobLog(JobStep jobStep) {
+		// TODO Auto-generated method stub
+		String fName = config.getWorkingDirectoryLocal() + "/" + jobName + "-" + slurmJobId + ".out";
+		Path path = Path.of(fName);		
+		File aFile = path.toFile();
+		String log = "";
+		if (aFile.exists() && aFile.canWrite()) {
+			try {
+				Files.delete(path);
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+		}
+		fName = config.getWorkingDirectoryLocal() + "/" + jobName + "-" + slurmJobId + ".err";
+		path = Path.of(fName);		
+		aFile = path.toFile();
+		String err = "";
+		if (aFile.exists() && aFile.canWrite()) {
+			try {
+				Files.delete(path);
 			} catch (IOException e) {
 				e.printStackTrace();
 			}

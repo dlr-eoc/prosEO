@@ -329,6 +329,7 @@ public abstract class EngineConfig {
 		storageManagerUser = processingFacility.getStorageManagerUser();
 		storageManagerPassword = processingFacility.getStorageManagerPassword();
 		maxJobsPerNode = processingFacility.getMaxJobsPerNode();
+		processingEngineType = processingFacility.getProcessingEngineType();
 		this.processingFacility = processingFacility;
 		jobCreatingList = new HashMap<>();
 	}

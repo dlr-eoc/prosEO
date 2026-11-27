@@ -299,28 +299,28 @@ public class SlurmConfig  extends EngineConfig{
 		}		
 		// get database jobs
 		// TODO? currently not used
-		//String dbResult = "";
-		//for (int ii = 0; ii < ProseoUtil.DB_MAX_RETRY; ii++) {
-		//	try {
-		//		dbResult = getProductionPlanner().getServiceConnection().getFromSlurm(getProcessingFacility().getProcessingEngineUrl(), 
-		//				CALL_SLURMDB_0045 + "/jobs", String.class, getProcessingFacility().getProcessingEngineToken());
-		//		break;
-		//	} catch (SlurmException e) {
-		//		// Get current token and retry
-		//		if ((ii + 1) < ProseoUtil.DB_MAX_RETRY) {
-		//			// get new token
-		//			try {
-		//				refreshToken();
-		//			} catch (Exception e1) {
-		//				// TODO Auto-generated catch block
-		//				e1.printStackTrace();
-		//			}
-		//		} else {
-		//			if (logger.isDebugEnabled()) logger.debug("... failing after {} attempts!", ProseoUtil.DB_MAX_RETRY);
-		//			throw e;
-		//		}
-		//	}
-		//}
+		String dbResult = "";
+		for (int ii = 0; ii < ProseoUtil.DB_MAX_RETRY; ii++) {
+			try {
+				dbResult = getProductionPlanner().getServiceConnection().getFromSlurm(getProcessingFacility().getProcessingEngineUrl(), 
+						CALL_SLURMDB_0045 + "/jobs", String.class, getProcessingFacility().getProcessingEngineToken());
+				break;
+			} catch (SlurmException e) {
+				// Get current token and retry
+				if ((ii + 1) < ProseoUtil.DB_MAX_RETRY) {
+					// get new token
+					try {
+						refreshToken();
+					} catch (Exception e1) {
+						// TODO Auto-generated catch block
+						e1.printStackTrace();
+					}
+				} else {
+					if (logger.isDebugEnabled()) logger.debug("... failing after {} attempts!", ProseoUtil.DB_MAX_RETRY);
+					throw e;
+				}
+			}
+		}
 		
 		// Look for the id, name and job states:
 		//  
@@ -377,7 +377,8 @@ public class SlurmConfig  extends EngineConfig{
 						// Build a slurm job for "active" jobs
 						// Ensure that the slurm job is contained in the configuration's map of slurm jobs
 						if (getEngineJob(jobName) == null) {
-							if (!getEngineJobList().containsKey(jobName) && jobState.equals(JobStepState.RUNNING)) {
+							if (!getEngineJobList().containsKey(jobName) 
+									&& (jobState.equals(JobStepState.RUNNING) || jobState.equals(JobStepState.FAILED))) {
 								Long jobId = Long.valueOf(jobName.substring(ProductionPlanner.jobNamePrefix.length()));
 								SlurmJob newJob = new SlurmJob(jobId, DUMMY_JOF_FILENAME);
 								newJob.setSlurmJobId(slurmId);
@@ -388,6 +389,83 @@ public class SlurmConfig  extends EngineConfig{
 						}
 					}
 				}
+			}
+		}
+		m = mapper.readValue(dbResult, Map.class);
+		if (m.get("jobs") != null && m.get("jobs") instanceof List) {
+			for (Object lo : (List<?>)(m.get("jobs"))) {
+				if (lo instanceof Map) {	
+					jobState = null;
+					jobName = null;
+					slurmId = null;							
+					Map<?,?> jo = (Map<?,?>)lo;
+					if (jo.get("state") != null && jo.get("state") instanceof Map) {				
+						Map<?,?> so = (Map<?,?>)jo.get("state");
+
+						if (so.get("current") != null && so.get("current") instanceof List) {
+							for (Object state : (List<?>)(so.get("current"))) {
+								if (state instanceof String && "COMPLETED".equalsIgnoreCase((String)state)) {
+									jobState = JobStepState.COMPLETED;
+								} else if (state instanceof String && "RUNNING".equalsIgnoreCase((String)state)) {
+									jobState = JobStepState.RUNNING;
+								} else if (state instanceof String && "PENDING".equalsIgnoreCase((String)state)) {
+									jobState = JobStepState.RUNNING;
+								} else if (state instanceof String && "FAILED".equalsIgnoreCase((String)state)) {
+									jobState = JobStepState.FAILED;
+								} else {
+									jobState = JobStepState.FAILED;
+								}
+							}
+						}
+					}
+					if (jo.get("name") != null && jo.get("name") instanceof String) {
+						jobName = (String)(jo.get("name"));
+					}
+					if (jo.get("job_id") != null && jo.get("job_id") instanceof Integer) {
+						slurmId = (Integer)(jo.get("job_id"));
+					}
+					slurmJobs.put(jobName, jobState);
+					if (jobState != null && jobName != null && slurmId != null && jobName.startsWith(ProductionPlanner.jobNamePrefix)) {
+						// Build a slurm job for "active" jobs
+						// Ensure that the slurm job is contained in the configuration's map of slurm jobs
+						if (getEngineJob(jobName) == null) {
+							if (!getEngineJobList().containsKey(jobName) 
+									&& (jobState.equals(JobStepState.RUNNING) || jobState.equals(JobStepState.FAILED))) {
+								Long jobId = Long.valueOf(jobName.substring(ProductionPlanner.jobNamePrefix.length()));
+								SlurmJob newJob = new SlurmJob(jobId, DUMMY_JOF_FILENAME);
+								newJob.setSlurmJobId(slurmId);
+								if (newJob != null) {
+									getEngineJobList().put(newJob.getJobName(), newJob);
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		Map<String, JobStepState> jobSteps = new HashMap<>();
+		TransactionTemplate transactionTemplate = new TransactionTemplate(productionPlanner.getTxManager());
+		transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+		transactionTemplate.setReadOnly(true);
+		transactionTemplate.execute((status) -> {
+
+			List<de.dlr.proseo.model.JobStep.JobStepState> jobStepStates = new ArrayList<>();
+			jobStepStates.add(de.dlr.proseo.model.JobStep.JobStepState.RUNNING);
+			List<JobStep> runningJobSteps = RepositoryService.getJobStepRepository()
+				.findAllByProcessingFacilityAndJobStepStateIn(processingFacility.getId(), jobStepStates);
+			for (JobStep jobStep : runningJobSteps) {
+				jobSteps.put(ProductionPlanner.jobNamePrefix + jobStep.getId(), jobStep.getJobStepState());
+			}
+			return null;
+		});
+
+		List<String> toCheckList = new ArrayList<>();
+		toCheckList.addAll(slurmJobs.keySet());
+		for (String jN : toCheckList) {
+			if (!jobSteps.containsKey(jN)) {
+				slurmJobs.remove(jN);
+				getEngineJobList().remove(jN);
 			}
 		}
 		// Step 4: Remove elements from engineJob list without existing Slurm jobs
@@ -403,15 +481,13 @@ public class SlurmConfig  extends EngineConfig{
 		// Step 5: Check if any slurm job has finished without triggering a message event to the Planner
 		for (String aJobName : slurmJobs.keySet()) {
 			EngineJob slurmJob = engineJobList.get(aJobName);
-			if (slurmJob != null && ! slurmJobs.get(aJobName).equals(JobStepState.RUNNING) 
+			if (slurmJob != null && slurmJobs.get(aJobName) != null && !slurmJobs.get(aJobName).equals(JobStepState.RUNNING) 
 					&& !getProductionPlanner().getFinishThreads().containsKey(aJobName)) {
 				slurmJob.updateFinishInfoAndDelete(aJobName);
 			}
 		}
 		// Step 6: Update the state of job steps in the database
 		List<Long> jobStepIds = new ArrayList<Long>();
-		TransactionTemplate transactionTemplate = new TransactionTemplate(productionPlanner.getTxManager());
-		transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
 		transactionTemplate.execute((status) -> {
 
 			List<de.dlr.proseo.model.JobStep.JobStepState> jobStepStates = new ArrayList<>();
@@ -426,6 +502,7 @@ public class SlurmConfig  extends EngineConfig{
 
 		// These job steps have to be in the slurm job list. If not, there was a problem. Set it to failed.
 		for (Long jobStepId : jobStepIds) {
+			transactionTemplate.setReadOnly(false);
 			for (int i = 0; i < ProseoUtil.DB_MAX_RETRY; i++) {
 				try {
 
@@ -476,12 +553,20 @@ public class SlurmConfig  extends EngineConfig{
 							UtilService.getJobStepUtil().checkFinish(jobStep);
 						} else if (slurmJobs.get(locJobName).equals(JobStepState.COMPLETED)) {
 							jobStep.setJobStepState(JobStepState.COMPLETED);
+							if (getEngineJob(locJobName) != null && getEngineJob(locJobName) instanceof SlurmJob) {
+								((SlurmJob)getEngineJob(locJobName)).updateJobLog(jobStep);
+								((SlurmJob)getEngineJob(locJobName)).deleteJobLog(jobStep);
+							}
 							jobStep.incrementVersion();
 							jobStep = RepositoryService.getJobStepRepository().save(jobStep);
 							// Check whether the job step is now finished, potentially do something accordingly
 							UtilService.getJobStepUtil().checkFinish(jobStep);
 						} else if (slurmJobs.get(locJobName).equals(JobStepState.FAILED)) {
 							jobStep.setJobStepState(JobStepState.FAILED);
+							if (getEngineJob(locJobName) != null && getEngineJob(locJobName) instanceof SlurmJob) {
+								((SlurmJob)getEngineJob(locJobName)).updateJobLog(jobStep);
+								((SlurmJob)getEngineJob(locJobName)).deleteJobLog(jobStep);
+							}
 							jobStep.incrementVersion();
 							jobStep = RepositoryService.getJobStepRepository().save(jobStep);
 							// Check whether the job step is now finished, potentially do something accordingly
@@ -644,6 +729,7 @@ public class SlurmConfig  extends EngineConfig{
 					if (jobStep.isPresent()) {
 
 						slurmJobLoc.updateJobLog(jobStep.get());
+						slurmJobLoc.deleteJobLog(jobStep.get());
 					}
 					return null;
 				});

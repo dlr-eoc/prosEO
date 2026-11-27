@@ -987,7 +987,6 @@ public class JobStepUtil {
 	 * @param js The job step to start
 	 * @return True if the job step was successfully started, false otherwise
 	 */
-	@Transactional(isolation = Isolation.REPEATABLE_READ)
 	public Boolean startJobStep(JobStep js) {
 		if (logger.isTraceEnabled())
 			logger.trace(">>> startJobStep({})", (null == js ? "null" : js.getId()));
@@ -1005,8 +1004,27 @@ public class JobStepUtil {
 				UtilService.getJobUtil().startJob(js.getJob());
 				js.setJobStepState(JobStepState.RUNNING);
 				js.incrementVersion();
-				RepositoryService.getJobStepRepository().save(js);
-				em.merge(js);
+				TransactionTemplate transactionTemplate = new TransactionTemplate(productionPlanner.getTxManager());
+				transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+				transactionTemplate.setReadOnly(false);
+				for (int i = 0; i < ProseoUtil.DB_MAX_RETRY; i++) {
+					try {
+						transactionTemplate.execute((status) -> {
+							RepositoryService.getJobStepRepository().save(js);
+							em.merge(js);
+							return null;
+						});
+					} catch (CannotAcquireLockException e) {
+						if (logger.isDebugEnabled()) logger.debug("... database concurrency issue detected: ", e);
+
+						if ((i + 1) < ProseoUtil.DB_MAX_RETRY) {
+							ProseoUtil.dbWait();
+						} else {
+							if (logger.isDebugEnabled()) logger.debug("... failing after {} attempts!", ProseoUtil.DB_MAX_RETRY);
+							throw e;
+						}
+					}
+				}
 				UtilService.getOrderUtil().logOrderState(js.getJob().getProcessingOrder());
 				logger.log(PlannerMessage.JOBSTEP_STARTED, String.valueOf(js.getId()));
 				answer = true;
@@ -1464,7 +1482,7 @@ public class JobStepUtil {
 			logger.trace(">>> checkForJobStepsToRun({}, {})", (null == kc ? "null" : kc.getId()), (0 == jsId ? "null" : jsId));
 
 		Boolean answer = true;
-		if (productionPlanner != null) {
+		if (productionPlanner != null ) {
 			if (kc != null && jsId != 0) {
 				TransactionTemplate transactionTemplate = new TransactionTemplate(productionPlanner.getTxManager());
 				transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -1544,8 +1562,10 @@ public class JobStepUtil {
 												}
 											}
 											try {
-												kc.getJobCreatingList().put(jobStep.getId(), jobStep.getId());
-												kc.createJob(String.valueOf(jobStep.getId()), null, null);
+												if (!kc.getJobCreatingList().containsKey(jobStep.getId())) {
+													kc.getJobCreatingList().put(jobStep.getId(), jobStep.getId());
+													kc.createJob(String.valueOf(jobStep.getId()), null, null);
+												}
 											} catch (Exception e) {
 												throw e;
 											} finally {

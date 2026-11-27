@@ -15,6 +15,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Isolation;
@@ -29,6 +30,7 @@ import de.dlr.proseo.model.Job.JobState;
 import de.dlr.proseo.model.JobStep;
 import de.dlr.proseo.model.JobStep.JobStepState;
 import de.dlr.proseo.model.service.RepositoryService;
+import de.dlr.proseo.model.util.ProseoUtil;
 import de.dlr.proseo.planner.PlannerResultMessage;
 import de.dlr.proseo.planner.ProductionPlanner;
 
@@ -449,7 +451,6 @@ public class JobUtil {
 	 * @param job The job
 	 * @return true if successful, false otherwise
 	 */
-	@Transactional(isolation = Isolation.REPEATABLE_READ)
 	public Boolean startJob(Job job) {
 		if (logger.isTraceEnabled())
 			logger.trace(">>> startJob({})", (null == job ? "null" : job.getId()));
@@ -474,7 +475,26 @@ public class JobUtil {
 				UtilService.getOrderUtil().startOrder(job.getProcessingOrder());
 				job.setJobState(de.dlr.proseo.model.Job.JobState.STARTED);
 				job.incrementVersion();
-				RepositoryService.getJobRepository().save(job);
+				TransactionTemplate transactionTemplate = new TransactionTemplate(productionPlanner.getTxManager());
+				transactionTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+				transactionTemplate.setReadOnly(false);
+				for (int i = 0; i < ProseoUtil.DB_MAX_RETRY; i++) {
+					try {
+						transactionTemplate.execute((status) -> {
+							RepositoryService.getJobRepository().save(job);
+							return null;
+						});
+					} catch (CannotAcquireLockException e) {
+						if (logger.isDebugEnabled()) logger.debug("... database concurrency issue detected: ", e);
+
+						if ((i + 1) < ProseoUtil.DB_MAX_RETRY) {
+							ProseoUtil.dbWait();
+						} else {
+							if (logger.isDebugEnabled()) logger.debug("... failing after {} attempts!", ProseoUtil.DB_MAX_RETRY);
+							throw e;
+						}
+					}
+				}
 				logger.log(PlannerMessage.JOB_STARTED, String.valueOf(job.getId()));
 				answer = true;
 				break;
