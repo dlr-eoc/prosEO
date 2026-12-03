@@ -382,6 +382,25 @@ resourceTypes:
                             type: RestDatatakeGroup
                             example: !include ../../../../../model/src/main/resources/raml/examples/datatakegroup.json
                             
+        patch:
+            description: Update the datatake group with the given database ID from the given JSON object
+            displayName: modifyDatatakeGroup
+            body:
+                application/json:
+                    type: RestDatatakeGroup
+                    example: !include ../../../../../model/src/main/resources/raml/examples/datatakegroup.json
+            responses:
+                200:
+                    description: Datatake group updated successfully
+                    body:
+                        application/json:
+                            type: RestDatatakeGroup
+                            example: !include ../../../../../model/src/main/resources/raml/examples/datatakegroup.json
+                304:
+                    description: The resource was not modified (no data change)
+                    headers:
+                        Warning: !include types/error.raml
+                        
         put:
             description: Add a datatake to the datatake group with the given database ID
             displayName: addDatatake
@@ -532,8 +551,8 @@ resourceTypes:
                 200:
                     body:
                         application/json:
-                            type: RestDatatakeGroup
-                            example: !include ../../../../../model/src/main/resources/raml/examples/datatakegroup.json
+                            type: RestDownlink
+                            example: !include ../../../../../model/src/main/resources/raml/examples/downlink.json
                             
         patch:
             description: |
@@ -595,7 +614,7 @@ resourceTypes:
         /{dsid}:
             type: standard
             uriParameters:
-                dtid:
+                dsid:
                     type: integer
                     format: long
                     description: the database ID of a data segment

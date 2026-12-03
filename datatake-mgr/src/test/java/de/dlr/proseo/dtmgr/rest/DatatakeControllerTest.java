@@ -55,7 +55,7 @@ import jakarta.persistence.EntityManager;
 @WithMockUser(username = "UTM-testuser", roles = {})
 @Transactional
 @TestInstance(Lifecycle.PER_CLASS)
-@DisplayName("DatatakeControllerImpl")
+@DisplayName("DatatakeControllerTest")
 class DatatakeControllerTest {
 
 	// Test data
@@ -96,7 +96,7 @@ class DatatakeControllerTest {
 	private EntityManager em;
 
 	/**
-	 * Set up test data for all tests
+	 * Set up common test data for all tests
 	 * 
 	 * @throws java.lang.Exception
 	 */
@@ -110,10 +110,15 @@ class DatatakeControllerTest {
 	}
 
 	/**
+	 * Cleanup database for next test class
+	 * 
 	 * @throws java.lang.Exception
 	 */
 	@AfterAll
 	static void tearDownAfterAll() throws Exception {
+		RepositoryService.getDatatakeRepository().deleteAll();
+		RepositoryService.getSpacecraftRepository().deleteAll();
+		RepositoryService.getMissionRepository().deleteAll();
 	}
 
 	/**
@@ -156,6 +161,10 @@ class DatatakeControllerTest {
 		payload.setName(TEST_PAYLOAD);
 		spacecraft.getPayloads().add(payload);
 		spacecraft = RepositoryService.getSpacecraftRepository().save(spacecraft);
+		
+		mission.getSpacecrafts().add(spacecraft);
+		mission = RepositoryService.getMissionRepository().save(mission);
+
 	}
 	
 	/**
@@ -478,7 +487,7 @@ class DatatakeControllerTest {
 
 			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
 			assertTrue(response.hasBody(), "Response body missing");
-			assertEquals(1, response.getBody().toString(), "Unexpected number of datatakes returned");
+			assertEquals("1", response.getBody().toString(), "Unexpected number of datatakes returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "CountDatatakesTests.testCountDatatakes");
 		}
@@ -664,10 +673,29 @@ class DatatakeControllerTest {
 			
 			assertEquals(3, responseDatatake.getDataSegments().size(), "Unexpected number of data segments");
 			RestDataSegment responseSegment = responseDatatake.getDataSegments().get(2);
-			assertEquals(2, responseSegment.getSegmentNumber(), "Segment number mismatch"); // Note: Segments should be ordered!
+			assertEquals(3, responseSegment.getSegmentNumber(), "Segment number mismatch"); // Note: Segments should be ordered!
 			assertEquals(TEST_DURATION.dividedBy(2).toMillis(), responseSegment.getSegmentDuration(), "Segment duration mismatch");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeTests.testModifyDatatake");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DatatakeControllerImpl#modifyDatatake(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDatatake)}.
+		 */
+		@Test
+		@DisplayName("modify returns 304 NOT MODIFIED on unchanged datatake")
+		final void modifyReturnsNotModifiedOnUnchangedData() {
+			long datatakeDbid = createTestDatatake(testMissionData[0]);
+			
+			RestDatatake restDatatake = DatatakeUtil.toRestDatatake(
+					RepositoryService.getDatatakeRepository().findById(datatakeDbid).get());
+						
+			ResponseEntity<RestDatatake> response = dci.modifyDatatake(datatakeDbid, restDatatake);
+			
+			assertEquals(HttpStatus.NOT_MODIFIED, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+			
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeTests.modifyReturnsNotModifiedOnUnchangedData");
 		}
 
 		/**
@@ -717,6 +745,7 @@ class DatatakeControllerTest {
 		@Test
 		@DisplayName("modify returns 403 FORBIDDEN on cross-mission access")
 		final void modifyReturnsForbiddenOnSecurityException() {
+			
 			createTestMission(testMissionData2);
 			long datatakeDbid = createTestDatatake(testMissionData2[0]);
 			

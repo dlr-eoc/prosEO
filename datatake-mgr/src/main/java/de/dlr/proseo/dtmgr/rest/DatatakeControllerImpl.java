@@ -5,6 +5,7 @@
  */
 package de.dlr.proseo.dtmgr.rest;
 
+import java.util.ConcurrentModificationException;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -187,9 +188,11 @@ public class DatatakeControllerImpl implements DatatakeController {
 	 * @param id the database ID of the datatake
 	 * @param restDatatake a JSON object containing the modified (and unmodified) attributes
      * @return HTTP status "OK" and the JSON representation of the updated datatake, or
+	 *         HTTP status "NOT_MODIFIED" and an informational message, if the update did not result in a data change, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake with the given database ID can be found, or
 	 *         HTTP status "BAD_REQUEST" and an error message, if the request is not processable, or
-	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
+	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted, or 
+	 *         HTTP status "CONFLICT" and an error message, if the datatake has been modified since retrieval by the client
 	 */
 	@Override
 	public ResponseEntity<RestDatatake> modifyDatatake(Long id, RestDatatake restDatatake) {
@@ -198,13 +201,15 @@ public class DatatakeControllerImpl implements DatatakeController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					/* TODO */ HttpStatus.OK); // or HttpStatus.NOT_MODIFIED
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (IllegalArgumentException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (SecurityException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.FORBIDDEN);
+		} catch (ConcurrentModificationException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.CONFLICT);
 		}
 	}
 
