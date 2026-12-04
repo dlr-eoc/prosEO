@@ -1,1 +1,1 @@
-packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"de.dlr.proseo.api.xbipmon"},{"l":"de.dlr.proseo.api.xbipmon.rest"},{"l":"de.dlr.proseo.api.xbipmon.rest.model"}];updateSearchResults();
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html","k":"18"},{"l":"de.dlr.proseo.api.xbipmon"},{"l":"de.dlr.proseo.api.xbipmon.rest"},{"l":"de.dlr.proseo.api.xbipmon.rest.model"}];updateSearchResults();
