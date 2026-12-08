@@ -126,7 +126,7 @@ public class DownlinkUtil {
 			GroundStation groundStation = new GroundStation();
 			
 			if (null != restGroundStation.getId() && 0 != restGroundStation.getId()) {
-				modelDownlink.setId(restDownlink.getId());
+				groundStation.setId(restGroundStation.getId());
 				while (groundStation.getVersion() < restGroundStation.getVersion()) {
 					groundStation.incrementVersion();
 				}
@@ -156,7 +156,9 @@ public class DownlinkUtil {
 		}
 		
 		for (RestDataSegment restDataSegment: restDownlink.getDataSegments()) {
-			modelDownlink.getDataSegments().add(DataSegmentUtil.toModelDataSegment(restDataSegment));
+			DataSegment modelDataSegment = DataSegmentUtil.toModelDataSegment(restDataSegment);
+			modelDataSegment.setDownlink(modelDownlink);
+			modelDownlink.getDataSegments().add(modelDataSegment);
 		}
 		
 		modelDownlink.setIsReceived(restDownlink.getIsReceived());

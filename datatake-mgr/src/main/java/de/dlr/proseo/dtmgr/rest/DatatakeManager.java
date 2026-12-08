@@ -11,8 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import javax.enterprise.inject.Instance;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +22,7 @@ import de.dlr.proseo.dtmgr.rest.model.DatatakeUtil;
 import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
 import de.dlr.proseo.logging.logger.ProseoLogger;
 import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
-import de.dlr.proseo.model.Spacecraft;
-import de.dlr.proseo.model.dao.SpacecraftRepository;
+import de.dlr.proseo.logging.messages.GeneralMessage;
 import de.dlr.proseo.model.service.SecurityService;
 import de.dlr.proseo.model.util.OrbitTimeFormatter;
 import jakarta.persistence.EntityNotFoundException;
@@ -38,10 +35,6 @@ import jakarta.persistence.EntityNotFoundException;
 @Component
 public class DatatakeManager {
 	
-	/** Repository for spacecrafts */
-	@Autowired
-	private SpacecraftRepository spacecraftRepo;
-
 	/** Repository for datatakes */
 	@Autowired
 	private DatatakeRepository datatakeRepo;
@@ -119,13 +112,6 @@ public class DatatakeManager {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo));
 		}
 		
-		// Find the spacecraft
-		Spacecraft spacecraft = spacecraftRepo.findByMissionAndCode(securityService.getMission(), spacecraftCode);
-		if (null == spacecraft) {
-			throw new EntityNotFoundException(logger.log(DatatakeMgrMessage.SPACECRAFT_NOT_FOUND,
-					spacecraftCode, securityService.getMission()));
-		}
-		
 		// Get the datatake list
 		List<Datatake> datatakes = selectDatatakes(spacecraftCode, payload, datatakeId, sensingStartTimeFrom, sensingStartTimeTo,
 				recordFrom, recordTo, orderBy);
@@ -156,9 +142,10 @@ public class DatatakeManager {
 	 * @param id the database ID of the datatake
 	 * @return the updated datatake
 	 * @throws EntityNotFoundException if the spacecraft code or the datatake ID cannot be found
+	 * @throws SecurityException if the datatake does not belong to the mission the user is logged in to
 	 */
 	@Transactional(isolation = Isolation.REPEATABLE_READ)
-	public RestDatatake markProcessed(Long id) throws EntityNotFoundException {
+	public RestDatatake markProcessed(Long id) throws EntityNotFoundException, SecurityException {
 		if (logger.isTraceEnabled()) logger.trace(">>> markProcessed({})", id);
 		
 		// Get the datatake
@@ -168,6 +155,12 @@ public class DatatakeManager {
 					id, securityService.getMission()));
 		}
 		
+		// Ensure the user is authorized for the mission of the datatake
+		String datatakeMissionCode = datatake.get().getSpacecraft().getMission().getCode();
+		if (!securityService.isAuthorizedForMission(datatakeMissionCode)) {
+			throw new SecurityException(logger.log(GeneralMessage.ILLEGAL_CROSS_MISSION_ACCESS,
+					datatakeMissionCode, securityService.getMission()));
+		}
 		
 		if (null == datatake.get().getProcessingTime()) {
 			datatake.get().setProcessingTime(Instant.now());
