@@ -35,7 +35,7 @@ import de.dlr.proseo.model.service.SecurityService;
  * Common helper methods for the service classes of the Datatake Manager (authorization and input checks, lookup of referenced
  * objects); the methods are not transactional themselves, but run within the transaction of the calling service method
  *
- * @author Dr. Thomas Bassler
+ * @author Dr. Thomas Bassler supported by Claude
  */
 @Component
 public class DatatakeMgrHelper {

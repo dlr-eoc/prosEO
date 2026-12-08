@@ -35,7 +35,7 @@ import jakarta.persistence.PersistenceContext;
  * Service methods to add, modify and delete data segments of datatakes; all methods return the datatake the data segment
  * belongs to, and any change to a data segment also increments the version of its datatake
  *
- * @author Dr. Thomas Bassler
+ * @author Dr. Thomas Bassler with support from Claude
  */
 @Component
 public class DatasegmentManager {

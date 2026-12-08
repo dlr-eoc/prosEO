@@ -327,8 +327,8 @@ class DatasegmentControllerTest {
 			Optional<Datatake> optDatatake = RepositoryService.getDatatakeRepository().findById(datatake.getId());
 			
 			assertTrue(optDatatake.isPresent(), "Datatake not found");
-			assertEquals(1, datatake.getDataSegments().size(), "Segment not deleted");
-			assertEquals(2, datatake.getDataSegments().iterator().next().getSegmentNumber(), "Wrong segment deleted");
+			assertEquals(1, optDatatake.get().getDataSegments().size(), "Segment not deleted");
+			assertEquals(2, optDatatake.get().getDataSegments().iterator().next().getSegmentNumber(), "Wrong segment deleted");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDatatakeByIdTests.testDeleteDatatakeById");
 		}
@@ -408,7 +408,7 @@ class DatasegmentControllerTest {
 			
 			RestDataSegment responseSegment = responseDatatake.getDataSegments().get(0);
 			assertEquals(1, responseSegment.getSegmentNumber(), "Segment number mismatch"); // Note: Segments should be ordered!
-			assertEquals(TEST_START_TIME.plus(TEST_DURATION.plusMinutes(5)), responseSegment.getDownlinkStart(), 
+			assertEquals(OrbitTimeFormatter.format(TEST_START_TIME.plus(TEST_DURATION.plusMinutes(5))), responseSegment.getDownlinkStart(), 
 					"Segment downlink start mismatch");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDataSegmentTests.testModifyDataSegment");
