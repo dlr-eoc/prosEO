@@ -62,7 +62,7 @@ public class Datatake extends PersistentObject {
 	
 	/** The list of data segments contained making up this datatake, ordered by sequence number */
 	@OneToMany(mappedBy = "datatake")
-	@OrderBy("sequence_number")
+	@OrderBy("segmentNumber")
 	private Set<DataSegment> dataSegments = 
 		new TreeSet<>((ds1, ds2) -> { return ds1.getSegmentNumber().compareTo(ds2.getSegmentNumber()); });
 	
