@@ -23,7 +23,28 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DATATAKE_PROCESSED					(3207, Level.INFO, false, "Datatake {0} for spacecraft {1} marked as processed", ""),
 	INVALID_START_TIMES					(3208, Level.ERROR, false, "Sensing start time limit {0} or start time limit {1} invalid for datatake {2}", ""),
 	NO_DATATAKES_FOUND					(3209, Level.ERROR, false, "No datatakes with given search criteria found for mission {0}", ""),
-	INVALID_SORT_CRITERION				(3210, Level.ERROR, false, "Invalid sort criterion ''{0}''", "")
+	INVALID_SORT_CRITERION				(3210, Level.ERROR, false, "Invalid sort criterion ''{0}''", ""),
+	DATATAKE_ID_MISSING					(3211, Level.ERROR, false, "Datatake database ID not set", ""),
+	DATATAKE_DATA_MISSING				(3212, Level.ERROR, false, "Datatake data not set", ""),
+	DATABASE_ID_NOT_ALLOWED				(3213, Level.ERROR, false, "Database ID must not be set for new {0}", ""),
+	INVALID_PAYLOAD						(3214, Level.ERROR, false, "Payload {0} not found for spacecraft {1}", ""),
+	ORBIT_NOT_FOUND						(3215, Level.ERROR, false, "Orbit {0} not found for spacecraft {1}", ""),
+	DATATAKE_GROUP_NOT_FOUND			(3216, Level.ERROR, false, "Datatake group {0} not found for mission {1}", ""),
+	DOWNLINK_NOT_FOUND					(3217, Level.ERROR, false, "Downlink {0} not found for spacecraft {1}", ""),
+	GROUND_STATION_NOT_FOUND			(3218, Level.ERROR, false, "Ground station {0} not found", ""),
+	DUPLICATE_DATATAKE					(3219, Level.ERROR, false, "Datatake {2} for spacecraft {0} and payload {1} already exists", ""),
+	SEGMENT_DATATAKE_MISMATCH			(3220, Level.ERROR, false, "Data segment {0} does not belong to datatake {1}", ""),
+	DUPLICATE_SEGMENT_NUMBER			(3221, Level.ERROR, false, "Duplicate segment number {0} in datatake {1}", ""),
+	INVALID_TIMESTAMP					(3222, Level.ERROR, false, "Invalid timestamp in datatake {0} ({1})", ""),
+	CONCURRENT_UPDATE					(3223, Level.ERROR, false, "The datatake with database ID {0} has been modified since retrieval by the client", ""),
+	CONCURRENT_SEGMENT_UPDATE			(3224, Level.ERROR, false, "Data segment {0} of datatake {1} has been modified since retrieval by the client", ""),
+	DATATAKE_RETRIEVED					(3225, Level.INFO, false, "Datatake with database ID {0} retrieved", ""),
+	DATATAKES_COUNTED					(3226, Level.INFO, false, "{0} datatakes found for mission {1}", ""),
+	DATATAKE_CREATED					(3227, Level.INFO, false, "Datatake {0} created for spacecraft {1} (database ID {2})", ""),
+	DATATAKE_MODIFIED					(3228, Level.INFO, false, "Datatake with database ID {0} modified", ""),
+	DATATAKE_NOT_MODIFIED				(3229, Level.INFO, false, "Datatake with database ID {0} not modified (no changes)", ""),
+	DATATAKE_DELETED					(3230, Level.INFO, false, "Datatake with database ID {0} deleted", ""),
+	DATATAKE_IDENTIFICATION_CHANGED		(3231, Level.ERROR, false, "Identification of datatake with database ID {0} must not be changed (spacecraft {1}, payload {2}, datatake ID {3})", "")
 
 	;
 

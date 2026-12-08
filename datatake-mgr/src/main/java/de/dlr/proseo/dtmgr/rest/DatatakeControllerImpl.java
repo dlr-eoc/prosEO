@@ -16,6 +16,7 @@ import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
 import de.dlr.proseo.logging.http.HttpPrefix;
 import de.dlr.proseo.logging.http.ProseoHttp;
 import de.dlr.proseo.logging.logger.ProseoLogger;
+import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
 import jakarta.persistence.EntityNotFoundException;
 
 /**
@@ -72,6 +73,7 @@ public class DatatakeControllerImpl implements DatatakeController {
 	 * 
 	 * @param id the database ID of the datatake
      * @return HTTP status "OK" and the JSON representation of the updated datatake, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if no valid database ID was given, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake with the given database ID can be found, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
@@ -82,6 +84,8 @@ public class DatatakeControllerImpl implements DatatakeController {
 		try {
 			return new ResponseEntity<>(
 					datatakeManager.markProcessed(id), HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {
@@ -104,7 +108,7 @@ public class DatatakeControllerImpl implements DatatakeController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.CREATED);
+					datatakeManager.createDatatake(restDatatake), HttpStatus.CREATED);
 		} catch (IllegalArgumentException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (SecurityException e) {
@@ -122,6 +126,7 @@ public class DatatakeControllerImpl implements DatatakeController {
 	 * @param startTimeFrom earliest sensing start time (optional)
 	 * @param startTimeTo latest sensing start time (optional)
 	 * @return HTTP status "OK" and the number of datatakes as plain text, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if the search criteria are invalid, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatakes with the given search criteria can be found
 	 */
 	@Override
@@ -132,7 +137,10 @@ public class DatatakeControllerImpl implements DatatakeController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					datatakeManager.countDatatakes(spacecraftCode, payload, datatakeId, startTimeFrom, startTimeTo),
+					HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		}
@@ -143,6 +151,7 @@ public class DatatakeControllerImpl implements DatatakeController {
 	 * 
 	 * @param id the database ID of the datatake
      * @return HTTP status "OK" and the JSON representation of the requested datatake, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if no valid database ID was given, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake with the given database ID can be found, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
@@ -152,7 +161,9 @@ public class DatatakeControllerImpl implements DatatakeController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					datatakeManager.getDatatakeById(id), HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {
@@ -165,6 +176,7 @@ public class DatatakeControllerImpl implements DatatakeController {
 	 * 
 	 * @param id the database ID of the datatake
      * @return HTTP status "NO_CONTENT" and an empty body on success, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if no valid database ID was given, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake with the given database ID can be found, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
@@ -173,8 +185,10 @@ public class DatatakeControllerImpl implements DatatakeController {
 		if (logger.isTraceEnabled()) logger.trace(">>> deleteDatatakeById({})", id);
 		
 		try {
-			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.NO_CONTENT);
+			datatakeManager.deleteDatatakeById(id);
+			return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {
@@ -200,8 +214,12 @@ public class DatatakeControllerImpl implements DatatakeController {
 				null == restDatatake ? null : restDatatake.getDatatakeId());
 		
 		try {
-			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK); // or HttpStatus.NOT_MODIFIED
+			RestDatatake changedDatatake = datatakeManager.modifyDatatake(id, restDatatake);
+			if (changedDatatake.getVersion().equals(restDatatake.getVersion())) {
+				return new ResponseEntity<>(http.errorHeaders(logger.log(DatatakeMgrMessage.DATATAKE_NOT_MODIFIED, id)),
+						HttpStatus.NOT_MODIFIED);
+			}
+			return new ResponseEntity<>(changedDatatake, HttpStatus.OK);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (IllegalArgumentException e) {
