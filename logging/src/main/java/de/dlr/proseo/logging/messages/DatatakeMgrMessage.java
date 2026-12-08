@@ -44,7 +44,16 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DATATAKE_MODIFIED					(3228, Level.INFO, false, "Datatake with database ID {0} modified", ""),
 	DATATAKE_NOT_MODIFIED				(3229, Level.INFO, false, "Datatake with database ID {0} not modified (no changes)", ""),
 	DATATAKE_DELETED					(3230, Level.INFO, false, "Datatake with database ID {0} deleted", ""),
-	DATATAKE_IDENTIFICATION_CHANGED		(3231, Level.ERROR, false, "Identification of datatake with database ID {0} must not be changed (spacecraft {1}, payload {2}, datatake ID {3})", "")
+	DATATAKE_IDENTIFICATION_CHANGED		(3231, Level.ERROR, false, "Identification of datatake with database ID {0} must not be changed (spacecraft {1}, payload {2}, datatake ID {3})", ""),
+	DATA_SEGMENT_ID_MISSING				(3232, Level.ERROR, false, "Data segment database ID not set", ""),
+	DATA_SEGMENT_DATA_MISSING			(3233, Level.ERROR, false, "Data segment data not set", ""),
+	DATA_SEGMENT_NOT_FOUND				(3234, Level.ERROR, false, "Data segment with database ID {0} not found", ""),
+	DATATAKE_NOT_FOUND_FOR_SEGMENT		(3235, Level.ERROR, false, "Datatake {2} for spacecraft {0} and payload {1} not found", ""),
+	DATA_SEGMENT_IDENTIFICATION_CHANGED	(3236, Level.ERROR, false, "Identification of data segment with database ID {0} must not be changed (spacecraft {1}, payload {2}, datatake ID {3}, segment number {4})", ""),
+	DATA_SEGMENT_ADDED					(3237, Level.INFO, false, "Data segment {0} added to datatake {1} (database ID {2})", ""),
+	DATA_SEGMENT_MODIFIED				(3238, Level.INFO, false, "Data segment with database ID {0} modified", ""),
+	DATA_SEGMENT_NOT_MODIFIED			(3239, Level.INFO, false, "Data segment with database ID {0} not modified (no changes)", ""),
+	DATA_SEGMENT_DELETED				(3240, Level.INFO, false, "Data segment with database ID {0} deleted", "")
 
 	;
 

@@ -32,18 +32,11 @@ import de.dlr.proseo.model.DatatakeGroup;
 import de.dlr.proseo.model.Downlink;
 import de.dlr.proseo.model.GroundStation;
 import de.dlr.proseo.model.Orbit;
-import de.dlr.proseo.model.Payload;
 import de.dlr.proseo.model.Spacecraft;
-import de.dlr.proseo.model.dao.DatatakeGroupRepository;
 import de.dlr.proseo.model.dao.DatatakeRepository;
-import de.dlr.proseo.model.dao.DownlinkRepository;
-import de.dlr.proseo.model.dao.GroundStationRepository;
-import de.dlr.proseo.model.dao.OrbitRepository;
-import de.dlr.proseo.model.dao.SpacecraftRepository;
 import de.dlr.proseo.dtmgr.rest.model.DatatakeUtil;
 import de.dlr.proseo.dtmgr.rest.model.RestDataSegment;
 import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
-import de.dlr.proseo.dtmgr.rest.model.RestGroundStation;
 import de.dlr.proseo.logging.logger.ProseoLogger;
 import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
 import de.dlr.proseo.logging.messages.GeneralMessage;
@@ -73,25 +66,9 @@ public class DatatakeManager {
 	@Autowired
 	private DatatakeRepository datatakeRepo;
 
-	/** Repository for spacecrafts */
+	/** Common helper methods for the Datatake Manager */
 	@Autowired
-	private SpacecraftRepository spacecraftRepo;
-
-	/** Repository for orbits */
-	@Autowired
-	private OrbitRepository orbitRepo;
-
-	/** Repository for datatake groups */
-	@Autowired
-	private DatatakeGroupRepository datatakeGroupRepo;
-
-	/** Repository for downlinks */
-	@Autowired
-	private DownlinkRepository downlinkRepo;
-
-	/** Repository for ground stations */
-	@Autowired
-	private GroundStationRepository groundStationRepo;
+	private DatatakeMgrHelper helper;
 
 	/** Utility class for user authorizations */
 	@Autowired
@@ -422,7 +399,7 @@ public class DatatakeManager {
 		if (null == restDatatake) {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DATATAKE_DATA_MISSING));
 		}
-		checkMissionAuthorization(restDatatake.getMissionCode());
+		helper.checkMissionAuthorization(restDatatake.getMissionCode());
 
 		if (null != restDatatake.getId() && 0 != restDatatake.getId()) {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DATABASE_ID_NOT_ALLOWED, "datatake"));
@@ -443,12 +420,12 @@ public class DatatakeManager {
 
 		// Convert to model datatake and set object references
 		Datatake modelDatatake = toModelDatatake(restDatatake);
-		Spacecraft spacecraft = findSpacecraft(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode());
+		Spacecraft spacecraft = helper.findSpacecraft(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode());
 		modelDatatake.setSpacecraft(spacecraft);
-		modelDatatake.setPayload(findPayload(spacecraft, restDatatake.getPayloadName()));
-		modelDatatake.setOrbit(findOrbit(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(),
+		modelDatatake.setPayload(helper.findPayload(spacecraft, restDatatake.getPayloadName()));
+		modelDatatake.setOrbit(helper.findOrbit(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(),
 				restDatatake.getOrbitNumber()));
-		modelDatatake.setDatatakeGroup(findDatatakeGroup(restDatatake.getMissionCode(), restDatatake.getDtGroupIdentifier()));
+		modelDatatake.setDatatakeGroup(helper.findDatatakeGroup(restDatatake.getMissionCode(), restDatatake.getDtGroupIdentifier()));
 
 		// Resolve object references of the data segments (model segments are matched by segment number)
 		Map<Integer, DataSegment> modelSegments = new HashMap<>();
@@ -457,9 +434,9 @@ public class DatatakeManager {
 		}
 		for (RestDataSegment restDataSegment: restDatatake.getDataSegments()) {
 			DataSegment modelSegment = modelSegments.get(restDataSegment.getSegmentNumber().intValue());
-			modelSegment.setDownlink(findDownlink(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(),
+			modelSegment.setDownlink(helper.findDownlink(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(),
 					restDataSegment.getDownlinkId()));
-			modelSegment.getGroundStations().addAll(findGroundStations(restDataSegment.getGroundStations()));
+			modelSegment.getGroundStations().addAll(helper.findGroundStations(restDataSegment.getGroundStations()));
 		}
 
 		// Persist datatake first, then the data segments (owning side of the association)
@@ -504,7 +481,7 @@ public class DatatakeManager {
 		if (null == restDatatake) {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DATATAKE_DATA_MISSING));
 		}
-		checkMissionAuthorization(restDatatake.getMissionCode());
+		helper.checkMissionAuthorization(restDatatake.getMissionCode());
 
 		Datatake modelDatatake = findDatatakeForMission(id);
 
@@ -526,12 +503,12 @@ public class DatatakeManager {
 		}
 
 		// Object references
-		Orbit orbit = findOrbit(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(), restDatatake.getOrbitNumber());
+		Orbit orbit = helper.findOrbit(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(), restDatatake.getOrbitNumber());
 		if (!Objects.equals(modelDatatake.getOrbit(), orbit)) {
 			datatakeChanged = true;
 			modelDatatake.setOrbit(orbit);
 		}
-		DatatakeGroup datatakeGroup = findDatatakeGroup(restDatatake.getMissionCode(), restDatatake.getDtGroupIdentifier());
+		DatatakeGroup datatakeGroup = helper.findDatatakeGroup(restDatatake.getMissionCode(), restDatatake.getDtGroupIdentifier());
 		if (!Objects.equals(modelDatatake.getDatatakeGroup(), datatakeGroup)) {
 			datatakeChanged = true;
 			modelDatatake.setDatatakeGroup(datatakeGroup);
@@ -650,9 +627,9 @@ public class DatatakeManager {
 		for (RestDataSegment restDataSegment: restDatatake.getDataSegments()) {
 			Integer segmentNumber = restDataSegment.getSegmentNumber().intValue();
 			DataSegment changedSegment = changedSegments.get(segmentNumber);
-			Downlink downlink = findDownlink(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(),
+			Downlink downlink = helper.findDownlink(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(),
 					restDataSegment.getDownlinkId());
-			List<GroundStation> groundStations = findGroundStations(restDataSegment.getGroundStations());
+			List<GroundStation> groundStations = helper.findGroundStations(restDataSegment.getGroundStations());
 
 			DataSegment modelSegment = modelSegments.get(segmentNumber);
 			if (null == modelSegment) {
@@ -674,37 +651,7 @@ public class DatatakeManager {
 						segmentNumber, modelDatatake.getId()));
 			}
 
-			boolean segmentChanged = false;
-			if (!Objects.equals(modelSegment.getSensingStartTime(), changedSegment.getSensingStartTime())) {
-				segmentChanged = true;
-				modelSegment.setSensingStartTime(changedSegment.getSensingStartTime());
-			}
-			if (!Objects.equals(modelSegment.getSegmentDuration(), changedSegment.getSegmentDuration())) {
-				segmentChanged = true;
-				modelSegment.setSegmentDuration(changedSegment.getSegmentDuration());
-			}
-			if (!Objects.equals(modelSegment.getDownlinkStart(), changedSegment.getDownlinkStart())) {
-				segmentChanged = true;
-				modelSegment.setDownlinkStart(changedSegment.getDownlinkStart());
-			}
-			if (!Objects.equals(modelSegment.getDownlinkStop(), changedSegment.getDownlinkStop())) {
-				segmentChanged = true;
-				modelSegment.setDownlinkStop(changedSegment.getDownlinkStop());
-			}
-			if (!Objects.equals(modelSegment.getChannel(), changedSegment.getChannel())) {
-				segmentChanged = true;
-				modelSegment.setChannel(changedSegment.getChannel());
-			}
-			if (!Objects.equals(modelSegment.getDownlink(), downlink)) {
-				segmentChanged = true;
-				modelSegment.setDownlink(downlink);
-			}
-			// Compare as plain list (Hibernate's PersistentBag compares by object identity only)
-			if (!new ArrayList<>(modelSegment.getGroundStations()).equals(groundStations)) {
-				segmentChanged = true;
-				modelSegment.getGroundStations().clear();
-				modelSegment.getGroundStations().addAll(groundStations);
-			}
+			boolean segmentChanged = helper.applyDataSegmentChanges(modelSegment, changedSegment, downlink, groundStations);
 
 			if (segmentChanged) {
 				segmentsChanged = true;
@@ -737,28 +684,9 @@ public class DatatakeManager {
 					id, securityService.getMission()));
 		}
 
-		checkMissionAuthorization(datatake.get().getSpacecraft().getMission().getCode());
+		helper.checkMissionAuthorization(datatake.get().getSpacecraft().getMission().getCode());
 
 		return datatake.get();
-	}
-
-	/**
-	 * Make sure the user is authorized for the given mission
-	 *
-	 * @param missionCode the mission code to check
-	 * @throws IllegalArgumentException if no mission code was given
-	 * @throws SecurityException if the user is not logged in to the given mission
-	 */
-	private void checkMissionAuthorization(String missionCode) throws IllegalArgumentException, SecurityException {
-		if (logger.isTraceEnabled()) logger.trace(">>> checkMissionAuthorization({})", missionCode);
-
-		if (null == missionCode || missionCode.isBlank()) {
-			throw new IllegalArgumentException(logger.log(GeneralMessage.FIELD_NOT_SET, "missionCode", "datatake"));
-		}
-		if (!securityService.isAuthorizedForMission(missionCode)) {
-			throw new SecurityException(logger.log(GeneralMessage.ILLEGAL_CROSS_MISSION_ACCESS,
-					missionCode, securityService.getMission()));
-		}
 	}
 
 	/**
@@ -772,19 +700,19 @@ public class DatatakeManager {
 		if (logger.isTraceEnabled()) logger.trace(">>> checkMandatoryAttributes({})",
 				(null == restDatatake ? "null" : restDatatake.getDatatakeId()));
 
-		checkFieldSet(restDatatake.getSpacecraftCode(), "spacecraftCode", "datatake");
-		checkFieldSet(restDatatake.getPayloadName(), "payloadName", "datatake");
-		checkFieldSet(restDatatake.getDatatakeId(), "datatakeId", "datatake");
-		checkFieldSet(restDatatake.getSensingStartTime(), "sensingStartTime", "datatake");
-		checkFieldSet(restDatatake.getDatatakeDuration(), "datatakeDuration", "datatake");
-		checkFieldSet(restDatatake.getIsComplete(), "isComplete", "datatake");
+		helper.checkFieldSet(restDatatake.getSpacecraftCode(), "spacecraftCode", "datatake");
+		helper.checkFieldSet(restDatatake.getPayloadName(), "payloadName", "datatake");
+		helper.checkFieldSet(restDatatake.getDatatakeId(), "datatakeId", "datatake");
+		helper.checkFieldSet(restDatatake.getSensingStartTime(), "sensingStartTime", "datatake");
+		helper.checkFieldSet(restDatatake.getDatatakeDuration(), "datatakeDuration", "datatake");
+		helper.checkFieldSet(restDatatake.getIsComplete(), "isComplete", "datatake");
 
 		Set<Long> segmentNumbers = new HashSet<>();
 		for (RestDataSegment restDataSegment: restDatatake.getDataSegments()) {
-			checkFieldSet(restDataSegment, "dataSegments[]", "datatake");
-			checkFieldSet(restDataSegment.getSegmentNumber(), "segmentNumber", "data segment");
-			checkFieldSet(restDataSegment.getSensingStartTime(), "sensingStartTime", "data segment");
-			checkFieldSet(restDataSegment.getSegmentDuration(), "segmentDuration", "data segment");
+			helper.checkFieldSet(restDataSegment, "dataSegments[]", "datatake");
+			helper.checkFieldSet(restDataSegment.getSegmentNumber(), "segmentNumber", "data segment");
+			helper.checkFieldSet(restDataSegment.getSensingStartTime(), "sensingStartTime", "data segment");
+			helper.checkFieldSet(restDataSegment.getSegmentDuration(), "segmentDuration", "data segment");
 
 			if (!Objects.equals(restDatatake.getMissionCode(), restDataSegment.getMissionCode())
 					|| !Objects.equals(restDatatake.getSpacecraftCode(), restDataSegment.getSpacecraftCode())
@@ -800,20 +728,6 @@ public class DatatakeManager {
 			if (null != restDataSegment.getId() && 0 != restDataSegment.getId() && null == restDataSegment.getVersion()) {
 				throw new IllegalArgumentException(logger.log(GeneralMessage.FIELD_NOT_SET, "version", "data segment"));
 			}
-		}
-	}
-
-	/**
-	 * Make sure a mandatory field is set
-	 *
-	 * @param value the field value
-	 * @param fieldName the name of the field
-	 * @param context the object the field belongs to
-	 * @throws IllegalArgumentException if the field value is null or a blank string
-	 */
-	private void checkFieldSet(Object value, String fieldName, String context) throws IllegalArgumentException {
-		if (null == value || (value instanceof String && ((String) value).isBlank())) {
-			throw new IllegalArgumentException(logger.log(GeneralMessage.FIELD_NOT_SET, fieldName, context));
 		}
 	}
 
@@ -834,138 +748,6 @@ public class DatatakeManager {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_TIMESTAMP,
 					restDatatake.getDatatakeId(), e.getMessage()));
 		}
-	}
-
-	/**
-	 * Find the spacecraft with the given code in the given mission
-	 *
-	 * @param missionCode the mission code
-	 * @param spacecraftCode the spacecraft code
-	 * @return the spacecraft
-	 * @throws IllegalArgumentException if no such spacecraft exists
-	 */
-	private Spacecraft findSpacecraft(String missionCode, String spacecraftCode) throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> findSpacecraft({}, {})", missionCode, spacecraftCode);
-
-		Spacecraft spacecraft = spacecraftRepo.findByMissionAndCode(missionCode, spacecraftCode);
-		if (null == spacecraft) {
-			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_SPACECRAFT_CODE, spacecraftCode, missionCode));
-		}
-		return spacecraft;
-	}
-
-	/**
-	 * Find the payload with the given name on the given spacecraft
-	 *
-	 * @param spacecraft the spacecraft
-	 * @param payloadName the payload name
-	 * @return the payload
-	 * @throws IllegalArgumentException if no such payload exists
-	 */
-	private Payload findPayload(Spacecraft spacecraft, String payloadName) throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> findPayload({}, {})",
-				(null == spacecraft ? "null" : spacecraft.getCode()), payloadName);
-
-		for (Payload payload: spacecraft.getPayloads()) {
-			if (payload.getName().equals(payloadName)) {
-				return payload;
-			}
-		}
-		throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_PAYLOAD, payloadName, spacecraft.getCode()));
-	}
-
-	/**
-	 * Find the orbit with the given number for the given spacecraft
-	 *
-	 * @param missionCode the mission code
-	 * @param spacecraftCode the spacecraft code
-	 * @param orbitNumber the orbit number (optional)
-	 * @return the orbit or null, if no orbit number was given
-	 * @throws IllegalArgumentException if an orbit number was given, but no such orbit exists
-	 */
-	private Orbit findOrbit(String missionCode, String spacecraftCode, Long orbitNumber) throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> findOrbit({}, {}, {})", missionCode, spacecraftCode, orbitNumber);
-
-		if (null == orbitNumber) {
-			return null;
-		}
-		Orbit orbit = orbitRepo.findByMissionCodeAndSpacecraftCodeAndOrbitNumber(missionCode, spacecraftCode,
-				orbitNumber.intValue());
-		if (null == orbit) {
-			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.ORBIT_NOT_FOUND, orbitNumber, spacecraftCode));
-		}
-		return orbit;
-	}
-
-	/**
-	 * Find the datatake group with the given identifier in the given mission
-	 *
-	 * @param missionCode the mission code
-	 * @param dtGroupIdentifier the datatake group identifier (optional)
-	 * @return the datatake group or null, if no identifier was given
-	 * @throws IllegalArgumentException if an identifier was given, but no such datatake group exists
-	 */
-	private DatatakeGroup findDatatakeGroup(String missionCode, String dtGroupIdentifier) throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> findDatatakeGroup({}, {})", missionCode, dtGroupIdentifier);
-
-		if (null == dtGroupIdentifier) {
-			return null;
-		}
-		Optional<DatatakeGroup> datatakeGroup = datatakeGroupRepo.findByMissionCodeAndIdentifier(missionCode, dtGroupIdentifier);
-		if (datatakeGroup.isEmpty()) {
-			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DATATAKE_GROUP_NOT_FOUND,
-					dtGroupIdentifier, missionCode));
-		}
-		return datatakeGroup.get();
-	}
-
-	/**
-	 * Find the downlink with the given ID for the given spacecraft
-	 *
-	 * @param missionCode the mission code
-	 * @param spacecraftCode the spacecraft code
-	 * @param downlinkId the (external) downlink ID (optional)
-	 * @return the downlink or null, if no downlink ID was given
-	 * @throws IllegalArgumentException if a downlink ID was given, but no such downlink exists
-	 */
-	private Downlink findDownlink(String missionCode, String spacecraftCode, String downlinkId) throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> findDownlink({}, {}, {})", missionCode, spacecraftCode, downlinkId);
-
-		if (null == downlinkId) {
-			return null;
-		}
-		Optional<Downlink> downlink = downlinkRepo.findByMissionAndSpacecraftAndId(missionCode, spacecraftCode, downlinkId);
-		if (downlink.isEmpty()) {
-			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DOWNLINK_NOT_FOUND, downlinkId, spacecraftCode));
-		}
-		return downlink.get();
-	}
-
-	/**
-	 * Find the ground stations for the given REST ground stations (by station ID)
-	 *
-	 * @param restGroundStations the REST ground stations (may be null)
-	 * @return a list of ground stations in the order given (empty, if no ground stations were given)
-	 * @throws IllegalArgumentException if any of the ground stations cannot be found
-	 */
-	private List<GroundStation> findGroundStations(List<RestGroundStation> restGroundStations) throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> findGroundStations({})",
-				(null == restGroundStations ? "null" : restGroundStations.size()));
-
-		List<GroundStation> groundStations = new ArrayList<>();
-		if (null == restGroundStations) {
-			return groundStations;
-		}
-		for (RestGroundStation restGroundStation: restGroundStations) {
-			String stationId = (null == restGroundStation ? null : restGroundStation.getStationId());
-			Optional<GroundStation> groundStation = (null == stationId ? Optional.empty()
-					: groundStationRepo.findByStationId(stationId));
-			if (groundStation.isEmpty()) {
-				throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.GROUND_STATION_NOT_FOUND, stationId));
-			}
-			groundStations.add(groundStation.get());
-		}
-		return groundStations;
 	}
 
 	/**
