@@ -209,6 +209,8 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * @param payload the spacecraft payload name
 	 * @param datatakeId the (external) datatake ID
 	 * @return HTTP status "OK" and the JSON representation of the changed datatake group, or
+	 *         HTTP status "NOT_MODIFIED" and an informational message, if the datatake group already contains a datatake
+	 *         with the given datatake ID, or
 	 *         HTTP status "BAD_REQUEST" and an error message, if the request is not processable (e. g. the datatake already
 	 *         belongs to another datatake group), or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake group with the given database ID or no datatake
@@ -222,6 +224,8 @@ public class DtgroupControllerImpl implements DtgroupController {
 		try {
 			return new ResponseEntity<>(
 					datatakeGroupManager.addDatatake(id, spacecraftCode, payload, datatakeId), HttpStatus.OK);
+		} catch (NotModifiedException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_MODIFIED);
 		} catch (IllegalArgumentException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {

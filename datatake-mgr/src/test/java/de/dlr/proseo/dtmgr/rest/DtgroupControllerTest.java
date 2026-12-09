@@ -712,7 +712,7 @@ class DtgroupControllerTest {
 			
 			ResponseEntity<RestDatatakeGroup> response = dgci.addDatatake(dtGroup.getId(), TEST_SC_CODE, TEST_PAYLOAD, TEST_DATATAKE_ID);
 			
-			assertEquals(HttpStatus.CREATED, response.getStatusCode(), "Unexpected HTTP status code");
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
 			assertTrue(response.hasBody(), "Response body missing");
 			assertEquals(TEST_DTGROUP_ID, response.getBody().getDtGroupIdentifier(), "Datatake group ID mismatch");
 			assertEquals(1, response.getBody().getDatatakes().size(), "Unexpected number of datatakes");
@@ -774,7 +774,7 @@ class DtgroupControllerTest {
 			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
 			long datatakeDbid = createTestDatatake(testMissionData[0], dtGroup);
 			
-			ResponseEntity<RestDatatakeGroup> response = dgci.removeDatatake(dtGroup.getId(), datatakeDbid);
+			ResponseEntity<RestDatatakeGroup> response = dgci.removeDatatake(datatakeDbid, dtGroup.getId());
 			
 			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
 			assertTrue(response.hasBody(), "Response body missing");
@@ -792,7 +792,7 @@ class DtgroupControllerTest {
 			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
 			long datatakeDbid = createTestDatatake(testMissionData[0], dtGroup);
 			
-			ResponseEntity<?> response = dgci.removeDatatake(DTGROUP_DB_ID_INVALID, datatakeDbid);
+			ResponseEntity<?> response = dgci.removeDatatake(datatakeDbid, DTGROUP_DB_ID_INVALID);
 			
 			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(),  "Unexpected HTTP status code");
 			assertFalse(response.hasBody(), "Unexpected body returned");
@@ -810,7 +810,7 @@ class DtgroupControllerTest {
 			DatatakeGroup dtGroup = createTestDtGroup(testMissionData2[0]);
 			long datatakeDbid = createTestDatatake(testMissionData2[0], dtGroup);
 			
-			ResponseEntity<?> response = dgci.removeDatatake(dtGroup.getId(), datatakeDbid);
+			ResponseEntity<?> response = dgci.removeDatatake(datatakeDbid, dtGroup.getId());
 			
 			assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(),  "Unexpected HTTP status code");
 			assertFalse(response.hasBody(), "Unexpected body returned");

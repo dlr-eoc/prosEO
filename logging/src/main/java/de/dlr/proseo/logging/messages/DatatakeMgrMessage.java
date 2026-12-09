@@ -72,7 +72,7 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DATATAKE_GROUP_NOT_MODIFIED			(3256, Level.INFO, false, "Datatake group with database ID {0} not modified (no changes)", ""),
 	DATATAKE_GROUP_DELETED				(3257, Level.INFO, false, "Datatake group with database ID {0} deleted", ""),
 	DATATAKE_ADDED_TO_GROUP				(3258, Level.INFO, false, "Datatake {0} added to datatake group with database ID {1}", ""),
-	DATATAKE_ALREADY_IN_GROUP			(3259, Level.INFO, false, "Datatake {0} already belongs to datatake group with database ID {1}", ""),
+	DATATAKE_ALREADY_IN_GROUP			(3259, Level.INFO, false, "Datatake group with database ID {1} already contains a datatake with datatake ID {0}", ""),
 	DATATAKE_REMOVED_FROM_GROUP			(3260, Level.INFO, false, "Datatake with database ID {0} removed from datatake group with database ID {1}", "")
 
 	;

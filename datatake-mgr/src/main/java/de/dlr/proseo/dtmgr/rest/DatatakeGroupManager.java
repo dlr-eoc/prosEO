@@ -347,15 +347,16 @@ public class DatatakeGroupManager {
 	 * @param spacecraftCode the spacecraft code
 	 * @param payload the spacecraft payload name
 	 * @param datatakeId the (external) datatake ID
-	 * @return the datatake group after adding the datatake (unchanged, if the datatake already belonged to the group)
+	 * @return the datatake group after adding the datatake
 	 * @throws IllegalArgumentException if no database ID or incomplete datatake identification was given, or if the datatake
 	 *         already belongs to another datatake group
 	 * @throws EntityNotFoundException if no datatake group with the given database ID or no such datatake exists
 	 * @throws SecurityException if the datatake group does not belong to the mission the user is logged in to
+	 * @throws NotModifiedException if the datatake group already contains a datatake with the given datatake ID
 	 */
 	@Transactional(isolation = Isolation.REPEATABLE_READ)
 	public RestDatatakeGroup addDatatake(Long id, String spacecraftCode, String payload, String datatakeId)
-			throws IllegalArgumentException, EntityNotFoundException, SecurityException {
+			throws IllegalArgumentException, EntityNotFoundException, SecurityException, NotModifiedException {
 		if (logger.isTraceEnabled()) logger.trace(">>> addDatatake({}, {}, {}, {})", id, spacecraftCode, payload, datatakeId);
 
 		DatatakeGroup modelDatatakeGroup = findDatatakeGroupForMission(id);
@@ -363,6 +364,13 @@ public class DatatakeGroupManager {
 		helper.checkFieldSet(spacecraftCode, "spacecraftCode", "datatake");
 		helper.checkFieldSet(payload, "payload", "datatake");
 		helper.checkFieldSet(datatakeId, "datatakeId", "datatake");
+
+		// Nothing to do, if the group already contains a datatake with the given datatake ID
+		for (Datatake groupDatatake: modelDatatakeGroup.getDatatakes()) {
+			if (datatakeId.equals(groupDatatake.getDatatakeId())) {
+				throw new NotModifiedException(logger.log(DatatakeMgrMessage.DATATAKE_ALREADY_IN_GROUP, datatakeId, id));
+			}
+		}
 
 		String missionCode = modelDatatakeGroup.getMission().getCode();
 		Optional<Datatake> modelDatatake = datatakeRepo.findByMissionAndPayloadAndId(missionCode, spacecraftCode, payload,
@@ -372,18 +380,14 @@ public class DatatakeGroupManager {
 					datatakeId));
 		}
 
-		if (modelDatatakeGroup.equals(modelDatatake.get().getDatatakeGroup())) {
-			logger.log(DatatakeMgrMessage.DATATAKE_ALREADY_IN_GROUP, datatakeId, id);
-		} else {
-			Set<Datatake> datatakes = new HashSet<>(modelDatatakeGroup.getDatatakes());
-			datatakes.add(checkDatatakeGroup(modelDatatake.get(), modelDatatakeGroup));
-			applyDatatakes(modelDatatakeGroup, datatakes);
+		Set<Datatake> datatakes = new HashSet<>(modelDatatakeGroup.getDatatakes());
+		datatakes.add(checkDatatakeGroup(modelDatatake.get(), modelDatatakeGroup));
+		applyDatatakes(modelDatatakeGroup, datatakes);
 
-			modelDatatakeGroup.incrementVersion();
-			modelDatatakeGroup = datatakeGroupRepo.save(modelDatatakeGroup);
+		modelDatatakeGroup.incrementVersion();
+		modelDatatakeGroup = datatakeGroupRepo.save(modelDatatakeGroup);
 
-			logger.log(DatatakeMgrMessage.DATATAKE_ADDED_TO_GROUP, datatakeId, id);
-		}
+		logger.log(DatatakeMgrMessage.DATATAKE_ADDED_TO_GROUP, datatakeId, id);
 
 		return DatatakeGroupUtil.toRestDatatakeGroup(modelDatatakeGroup);
 	}
