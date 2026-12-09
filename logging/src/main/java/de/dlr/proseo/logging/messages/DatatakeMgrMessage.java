@@ -53,7 +53,27 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DATA_SEGMENT_ADDED					(3237, Level.INFO, false, "Data segment {0} added to datatake {1} (database ID {2})", ""),
 	DATA_SEGMENT_MODIFIED				(3238, Level.INFO, false, "Data segment with database ID {0} modified", ""),
 	DATA_SEGMENT_NOT_MODIFIED			(3239, Level.INFO, false, "Data segment with database ID {0} not modified (no changes)", ""),
-	DATA_SEGMENT_DELETED				(3240, Level.INFO, false, "Data segment with database ID {0} deleted", "")
+	DATA_SEGMENT_DELETED				(3240, Level.INFO, false, "Data segment with database ID {0} deleted", ""),
+	DATATAKE_GROUP_ID_MISSING			(3241, Level.ERROR, false, "Datatake group database ID not set", ""),
+	DATATAKE_GROUP_DATA_MISSING			(3242, Level.ERROR, false, "Datatake group data not set", ""),
+	DATATAKE_GROUP_NOT_FOUND_BY_ID		(3243, Level.ERROR, false, "Datatake group with database ID {0} not found", ""),
+	NO_DATATAKE_GROUPS_FOUND			(3244, Level.ERROR, false, "No datatake groups with given search criteria found for mission {0}", ""),
+	DUPLICATE_DATATAKE_GROUP			(3245, Level.ERROR, false, "Datatake group {0} already exists for mission {1}", ""),
+	CONCURRENT_GROUP_UPDATE				(3246, Level.ERROR, false, "The datatake group with database ID {0} has been modified since retrieval by the client", ""),
+	DATATAKE_NOT_FOUND_FOR_GROUP		(3247, Level.ERROR, false, "Datatake {2} for spacecraft {0} and payload {1} not found", ""),
+	DATATAKE_IN_OTHER_GROUP				(3248, Level.ERROR, false, "Datatake {0} already belongs to datatake group {1}", ""),
+	DATATAKE_NOT_IN_GROUP				(3249, Level.ERROR, false, "Datatake with database ID {0} not found in datatake group {1}", ""),
+	DATATAKE_MISSION_MISMATCH			(3250, Level.ERROR, false, "Mission {0} of datatake {1} does not match mission {2} of datatake group", ""),
+	DATATAKE_GROUPS_RETRIEVED			(3251, Level.INFO, false, "{0} datatake groups retrieved for mission {1}", ""),
+	DATATAKE_GROUPS_COUNTED				(3252, Level.INFO, false, "{0} datatake groups found for mission {1}", ""),
+	DATATAKE_GROUP_RETRIEVED			(3253, Level.INFO, false, "Datatake group with database ID {0} retrieved", ""),
+	DATATAKE_GROUP_CREATED				(3254, Level.INFO, false, "Datatake group {0} created for mission {1} (database ID {2})", ""),
+	DATATAKE_GROUP_MODIFIED				(3255, Level.INFO, false, "Datatake group with database ID {0} modified", ""),
+	DATATAKE_GROUP_NOT_MODIFIED			(3256, Level.INFO, false, "Datatake group with database ID {0} not modified (no changes)", ""),
+	DATATAKE_GROUP_DELETED				(3257, Level.INFO, false, "Datatake group with database ID {0} deleted", ""),
+	DATATAKE_ADDED_TO_GROUP				(3258, Level.INFO, false, "Datatake {0} added to datatake group with database ID {1}", ""),
+	DATATAKE_ALREADY_IN_GROUP			(3259, Level.INFO, false, "Datatake {0} already belongs to datatake group with database ID {1}", ""),
+	DATATAKE_REMOVED_FROM_GROUP			(3260, Level.INFO, false, "Datatake with database ID {0} removed from datatake group with database ID {1}", "")
 
 	;
 

@@ -5,6 +5,8 @@
  */
 package de.dlr.proseo.dtmgr.rest;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -30,6 +32,7 @@ import de.dlr.proseo.model.dao.GroundStationRepository;
 import de.dlr.proseo.model.dao.OrbitRepository;
 import de.dlr.proseo.model.dao.SpacecraftRepository;
 import de.dlr.proseo.model.service.SecurityService;
+import de.dlr.proseo.model.util.OrbitTimeFormatter;
 
 /**
  * Common helper methods for the service classes of the Datatake Manager (authorization and input checks, lookup of referenced
@@ -283,5 +286,38 @@ public class DatatakeMgrHelper {
 		}
 
 		return segmentChanged;
+	}
+
+	/**
+	 * Parse the given sensing start time limits
+	 *
+	 * @param startTimeFrom earliest sensing start time (optional)
+	 * @param startTimeTo latest sensing start time (optional)
+	 * @param datatakeId the (external) datatake ID (optional, for logging only)
+	 * @return an array of two instants (lower and upper limit, either may be null)
+	 * @throws IllegalArgumentException if any of the time limits is invalid or the lower limit is after the upper limit
+	 */
+	public Instant[] parseSensingStartTimes(String startTimeFrom, String startTimeTo, String datatakeId)
+			throws IllegalArgumentException {
+		if (logger.isTraceEnabled()) logger.trace(">>> parseSensingStartTimes({}, {}, {})", startTimeFrom, startTimeTo, datatakeId);
+
+		Instant sensingStartTimeFrom = null, sensingStartTimeTo = null;
+		try {
+			if (null != startTimeFrom) {
+				sensingStartTimeFrom = OrbitTimeFormatter.parseDateTime(startTimeFrom);
+			}
+			if (null != startTimeTo) {
+				sensingStartTimeTo = OrbitTimeFormatter.parseDateTime(startTimeTo);
+			}
+		} catch (DateTimeParseException e) {
+			throw new IllegalArgumentException(
+					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, datatakeId));
+		}
+		if (null != sensingStartTimeFrom && null != sensingStartTimeTo && sensingStartTimeFrom.isAfter(sensingStartTimeTo)) {
+			throw new IllegalArgumentException(
+					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, datatakeId));
+		}
+
+		return new Instant[] { sensingStartTimeFrom, sensingStartTimeTo };
 	}
 }

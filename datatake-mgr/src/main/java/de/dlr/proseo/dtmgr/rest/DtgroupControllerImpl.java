@@ -8,15 +8,16 @@ package de.dlr.proseo.dtmgr.rest;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
 import de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup;
 import de.dlr.proseo.logging.http.HttpPrefix;
 import de.dlr.proseo.logging.http.ProseoHttp;
 import de.dlr.proseo.logging.logger.ProseoLogger;
+import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
 import jakarta.persistence.EntityNotFoundException;
 
 /**
@@ -26,6 +27,10 @@ import jakarta.persistence.EntityNotFoundException;
  */
 @Component
 public class DtgroupControllerImpl implements DtgroupController {
+
+	/** The datatake group manager */
+	@Autowired
+	DatatakeGroupManager datatakeGroupManager;
 
 	/** A logger for this class */
 	private static ProseoLogger logger = new ProseoLogger(DtgroupControllerImpl.class);
@@ -41,7 +46,8 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * @param recordTo last record of filtered and ordered result to return (optional, default last)
 	 * @param orderBy array of strings containing a column name and an optional sort direction (ASC/DESC), may be empty
      * @return HTTP status "OK" and the Json representation of a datatake group list, or
-	 *         HTTP status "BAD_REQUEST" and an error message, if the last record number is below the first record number, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if the last record number is below the first record number,
+	 *         if the start times are invalid or if any of the sort criteria is invalid, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake groups with the given search criteria can be found
 	 */
 	@Override
@@ -52,7 +58,7 @@ public class DtgroupControllerImpl implements DtgroupController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ 
+					datatakeGroupManager.getDatatakeGroups(dtGroupIdentifier, startTimeFrom, startTimeTo, recordFrom, recordTo, orderBy),
 					HttpStatus.OK);
 		} catch (IllegalArgumentException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
@@ -76,7 +82,7 @@ public class DtgroupControllerImpl implements DtgroupController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.CREATED);
+					datatakeGroupManager.createDatatakeGroup(restDatatakeGroup), HttpStatus.CREATED);
 		} catch (IllegalArgumentException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (SecurityException e) {
@@ -91,17 +97,20 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * @param dtGroupIdentifier the (external) datatake group identifier (optional)
 	 * @param startTimeFrom earliest sensing start time (optional)
 	 * @param startTimeTo latest sensing start time (optional)
-	 * @return HTTP status "OK" and the number of datatakes as plain text, or
-	 *         HTTP status "NOT_FOUND" and an error message, if no datatakes with the given search criteria can be found
+	 * @return HTTP status "OK" and the number of datatake groups as plain text, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if the start times are invalid, or
+	 *         HTTP status "NOT_FOUND" and an error message, if no datatake groups with the given search criteria can be found
 	 */
 	@Override
 	public ResponseEntity<?> countDatatakeGroups(String dtGroupIdentifier, String startTimeFrom, String startTimeTo) {
-		if (logger.isTraceEnabled()) logger.trace(">>> countDatatakeGroups({}, {}, {}, {}, {})", 
+		if (logger.isTraceEnabled()) logger.trace(">>> countDatatakeGroups({}, {}, {})",
 				dtGroupIdentifier, startTimeFrom, startTimeTo);
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					datatakeGroupManager.countDatatakeGroups(dtGroupIdentifier, startTimeFrom, startTimeTo), HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		}
@@ -112,7 +121,8 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * 
 	 * @param id the database ID of the datatake group
      * @return HTTP status "OK" and the JSON representation of the requested datatake group, or
-	 *         HTTP status "NOT_FOUND" and an error message, if no datatake with the given database ID can be found, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if no valid database ID was given, or
+	 *         HTTP status "NOT_FOUND" and an error message, if no datatake group with the given database ID can be found, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
 	@Override
@@ -121,7 +131,9 @@ public class DtgroupControllerImpl implements DtgroupController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					datatakeGroupManager.getDatatakeGroupById(id), HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {
@@ -134,6 +146,7 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * 
 	 * @param id the database ID of the datatake group
      * @return HTTP status "NO_CONTENT" and an empty body on success, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if no valid database ID was given, or
 	 *         HTTP status "NOT_FOUND" and an error message, if no datatake group with the given database ID can be found, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
@@ -142,8 +155,10 @@ public class DtgroupControllerImpl implements DtgroupController {
 		if (logger.isTraceEnabled()) logger.trace(">>> deleteDatatakeGroupById({})", id);
 		
 		try {
-			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.NO_CONTENT);
+			datatakeGroupManager.deleteDatatakeGroupById(id);
+			return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {
@@ -169,8 +184,12 @@ public class DtgroupControllerImpl implements DtgroupController {
 				null == restDatatakeGroup ? null : restDatatakeGroup.getDtGroupIdentifier());
 		
 		try {
-			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK); // or HttpStatus.NOT_MODIFIED
+			RestDatatakeGroup changedDatatakeGroup = datatakeGroupManager.modifyDatatakeGroup(id, restDatatakeGroup);
+			if (changedDatatakeGroup.getVersion().equals(restDatatakeGroup.getVersion())) {
+				return new ResponseEntity<>(http.errorHeaders(logger.log(DatatakeMgrMessage.DATATAKE_GROUP_NOT_MODIFIED, id)),
+						HttpStatus.NOT_MODIFIED);
+			}
+			return new ResponseEntity<>(changedDatatakeGroup, HttpStatus.OK);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (IllegalArgumentException e) {
@@ -190,7 +209,10 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * @param payload the spacecraft payload name
 	 * @param datatakeId the (external) datatake ID
 	 * @return HTTP status "OK" and the JSON representation of the changed datatake group, or
-	 *         HTTP status "NOT_FOUND" and an error message, if no datatake group with the given database ID can be found, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if the request is not processable (e. g. the datatake already
+	 *         belongs to another datatake group), or
+	 *         HTTP status "NOT_FOUND" and an error message, if no datatake group with the given database ID or no datatake
+	 *         with the given identification can be found, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
 	@Override
@@ -199,7 +221,9 @@ public class DtgroupControllerImpl implements DtgroupController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					datatakeGroupManager.addDatatake(id, spacecraftCode, payload, datatakeId), HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {
@@ -213,7 +237,9 @@ public class DtgroupControllerImpl implements DtgroupController {
 	 * @param dtid the database ID of the datatake to remove
 	 * @param id the database ID of the datatake group
 	 * @return HTTP status "OK" and the JSON representation of the changed datatake group, or
-	 *         HTTP status "NOT_FOUND" and an error message, if no datatake with the given database ID can be found, or
+	 *         HTTP status "BAD_REQUEST" and an error message, if no valid database ID was given, or
+	 *         HTTP status "NOT_FOUND" and an error message, if no datatake group with the given database ID can be found or
+	 *         the datatake does not belong to the datatake group, or
 	 *         HTTP status "FORBIDDEN" and an error message, if a cross-mission data access was attempted
 	 */
 	@Override
@@ -222,7 +248,9 @@ public class DtgroupControllerImpl implements DtgroupController {
 		
 		try {
 			return new ResponseEntity<>(
-					/* TODO */ HttpStatus.OK);
+					datatakeGroupManager.removeDatatake(dtid, id), HttpStatus.OK);
+		} catch (IllegalArgumentException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.BAD_REQUEST);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (SecurityException e) {

@@ -7,7 +7,6 @@ package de.dlr.proseo.dtmgr.rest;
 
 import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
@@ -41,7 +40,6 @@ import de.dlr.proseo.logging.logger.ProseoLogger;
 import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
 import de.dlr.proseo.logging.messages.GeneralMessage;
 import de.dlr.proseo.model.service.SecurityService;
-import de.dlr.proseo.model.util.OrbitTimeFormatter;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
@@ -268,7 +266,7 @@ public class DatatakeManager {
 			}
 		}
 		
-		Instant[] sensingStartTimes = parseSensingStartTimes(startTimeFrom, startTimeTo, datatakeId);
+		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, datatakeId);
 
 		// Get the datatake list
 		List<Datatake> datatakes = selectDatatakes(spacecraftCode, payload, datatakeId, sensingStartTimes[0], sensingStartTimes[1],
@@ -342,7 +340,7 @@ public class DatatakeManager {
 		if (logger.isTraceEnabled()) logger.trace(">>> countDatatakes({}, {}, {}, {}, {})", spacecraftCode, payload, datatakeId,
 				startTimeFrom, startTimeTo);
 
-		Instant[] sensingStartTimes = parseSensingStartTimes(startTimeFrom, startTimeTo, datatakeId);
+		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, datatakeId);
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> query = cb.createQuery(Long.class);
@@ -748,38 +746,5 @@ public class DatatakeManager {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_TIMESTAMP,
 					restDatatake.getDatatakeId(), e.getMessage()));
 		}
-	}
-
-	/**
-	 * Parse the given sensing start time limits
-	 *
-	 * @param startTimeFrom earliest sensing start time (optional)
-	 * @param startTimeTo latest sensing start time (optional)
-	 * @param datatakeId the (external) datatake ID (optional, for logging only)
-	 * @return an array of two instants (lower and upper limit, either may be null)
-	 * @throws IllegalArgumentException if any of the time limits is invalid or the lower limit is after the upper limit
-	 */
-	private Instant[] parseSensingStartTimes(String startTimeFrom, String startTimeTo, String datatakeId)
-			throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> parseSensingStartTimes({}, {}, {})", startTimeFrom, startTimeTo, datatakeId);
-
-		Instant sensingStartTimeFrom = null, sensingStartTimeTo = null;
-		try {
-			if (null != startTimeFrom) {
-				sensingStartTimeFrom = OrbitTimeFormatter.parseDateTime(startTimeFrom);
-			}
-			if (null != startTimeTo) {
-				sensingStartTimeTo = OrbitTimeFormatter.parseDateTime(startTimeTo);
-			}
-		} catch (DateTimeParseException e) {
-			throw new IllegalArgumentException(
-					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, datatakeId));
-		}
-		if (null != sensingStartTimeFrom && null != sensingStartTimeTo && sensingStartTimeFrom.isAfter(sensingStartTimeTo)) {
-			throw new IllegalArgumentException(
-					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, datatakeId));
-		}
-
-		return new Instant[] { sensingStartTimeFrom, sensingStartTimeTo };
 	}
 }
