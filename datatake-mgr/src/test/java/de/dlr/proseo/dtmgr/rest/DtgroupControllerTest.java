@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -28,6 +29,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
 
 import de.dlr.proseo.dtmgr.DatatakeManagerApplication;
+import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
 import de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup;
 import de.dlr.proseo.logging.logger.ProseoLogger;
 import de.dlr.proseo.logging.messages.GeneralMessage;
@@ -68,6 +70,7 @@ class DtgroupControllerTest {
 	private static final String TEST_PAYLOAD = "payloadX";
 	private static final String TEST_DTGROUP_ID = "dg-2026-001";
 	private static final String TEST_DTGROUP_ID_INVALID = "dg-2026-002";
+	private static final String TEST_DTGROUP_ID_OTHER = "dg-2026-003";
 	private static final String TEST_DATATAKE_ID = "dt-2026-001";
 	private static final Instant TEST_START_TIME = Instant.from(OrbitTimeFormatter.parse("2026-01-13T09:23:45.637000"));
 	private static final Duration TEST_DURATION = Duration.ofSeconds(10);
@@ -169,20 +172,31 @@ class DtgroupControllerTest {
 	}
 	
 	/**
-	 * Create a datatake group for the given mission
+	 * Create a datatake group with the standard test identifier for the given mission
 	 * 
 	 * @param missionCode the mission to create the datatake group for
 	 * @return the newly created datatake group
 	 */
 	private DatatakeGroup createTestDtGroup(String missionCode) {
+		return createTestDtGroup(missionCode, TEST_DTGROUP_ID);
+	}
+
+	/**
+	 * Create a datatake group with the given identifier for the given mission
+	 *
+	 * @param missionCode the mission to create the datatake group for
+	 * @param dtGroupIdentifier the identifier of the datatake group
+	 * @return the newly created datatake group
+	 */
+	private DatatakeGroup createTestDtGroup(String missionCode, String dtGroupIdentifier) {
 		
 		Mission misson = RepositoryService.getMissionRepository().findByCode(missionCode);
 		
-		logger.trace("... creating datatake group {}", TEST_DTGROUP_ID);
+		logger.trace("... creating datatake group {}", dtGroupIdentifier);
 
 		DatatakeGroup dtGroup = new DatatakeGroup();
 		dtGroup.setMission(misson);
-		dtGroup.setDtGroupIdentifier(TEST_DTGROUP_ID);
+		dtGroup.setDtGroupIdentifier(dtGroupIdentifier);
 		
 		dtGroup = RepositoryService.getDatatakeGroupRepository().save(dtGroup);
 		
@@ -325,6 +339,30 @@ class DtgroupControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDatatakeGroupsTests.getReturnsNotFoundOnEntityNotFoundException");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#getDatatakeGroups(java.lang.String, java.lang.String, java.lang.String, java.lang.Long, java.lang.Long, java.lang.String[])}.
+		 */
+		@Test
+		@DisplayName("get returns 400 BAD_REQUEST on invalid sort criteria")
+		final void getReturnsBadRequestOnInvalidSortCriterion() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDatatake(testMissionData[0], dtGroup);
+
+			// unknown attribute, invalid sort direction, too many tokens, attempted SQL injection
+			String[][] invalidOrderBys = { { "unknownAttribute" }, { "id SIDEWAYS" }, { "id ASC extra" },
+					{ "id; DROP TABLE datatake_group" } };
+
+			for (String[] invalidOrderBy: invalidOrderBys) {
+				ResponseEntity<List<RestDatatakeGroup>> response = dgci.getDatatakeGroups(TEST_DTGROUP_ID, START_TIME_FROM,
+						START_TIME_TO, RECORD_FROM, RECORD_TO, invalidOrderBy);
+
+				assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for " + invalidOrderBy[0]);
+				assertFalse(response.hasBody(), "Unexpected body returned");
+			}
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDatatakeGroupsTests.getReturnsBadRequestOnInvalidSortCriterion");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -393,6 +431,85 @@ class DtgroupControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDatatakeGroupTests.createReturnsForbiddenOnCrossMissionAccess");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#createDatatakeGroup(de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup)}.
+		 */
+		@Test
+		@DisplayName("create returns 201 CREATED with the given datatakes assigned")
+		final void testCreateDatatakeGroupWithDatatakes() {
+			createTestDatatake(testMissionData[0], null);
+
+			RestDatatake restDatatake = new RestDatatake();
+			restDatatake.setMissionCode(testMissionData[0]);
+			restDatatake.setSpacecraftCode(TEST_SC_CODE);
+			restDatatake.setPayloadName(TEST_PAYLOAD);
+			restDatatake.setDatatakeId(TEST_DATATAKE_ID);
+
+			RestDatatakeGroup restDtGroup = new RestDatatakeGroup();
+			restDtGroup.setMissionCode(testMissionData[0]);
+			restDtGroup.setDtGroupIdentifier(TEST_DTGROUP_ID);
+			restDtGroup.getDatatakes().add(restDatatake);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.createDatatakeGroup(restDtGroup);
+
+			assertEquals(HttpStatus.CREATED, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+			assertEquals(1, response.getBody().getDatatakes().size(), "Unexpected number of datatakes");
+			assertEquals(TEST_DATATAKE_ID, response.getBody().getDatatakes().get(0).getDatatakeId(), "Datatake ID mismatch");
+			assertEquals(TEST_DTGROUP_ID, response.getBody().getDatatakes().get(0).getDtGroupIdentifier(),
+					"Datatake group not set in datatake");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDatatakeGroupTests.testCreateDatatakeGroupWithDatatakes");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#createDatatakeGroup(de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup)}.
+		 */
+		@Test
+		@DisplayName("create returns 400 BAD_REQUEST on duplicate datatake group identifier")
+		final void createReturnsBadRequestOnDuplicateIdentifier() {
+			createTestDtGroup(testMissionData[0]);
+
+			RestDatatakeGroup restDtGroup = new RestDatatakeGroup();
+			restDtGroup.setMissionCode(testMissionData[0]);
+			restDtGroup.setDtGroupIdentifier(TEST_DTGROUP_ID);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.createDatatakeGroup(restDtGroup);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDatatakeGroupTests.createReturnsBadRequestOnDuplicateIdentifier");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#createDatatakeGroup(de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup)}.
+		 */
+		@Test
+		@DisplayName("create returns 400 BAD_REQUEST if a datatake belongs to another group")
+		final void createReturnsBadRequestOnDatatakeInOtherGroup() {
+			DatatakeGroup otherDtGroup = createTestDtGroup(testMissionData[0], TEST_DTGROUP_ID_OTHER);
+			createTestDatatake(testMissionData[0], otherDtGroup);
+
+			RestDatatake restDatatake = new RestDatatake();
+			restDatatake.setMissionCode(testMissionData[0]);
+			restDatatake.setSpacecraftCode(TEST_SC_CODE);
+			restDatatake.setPayloadName(TEST_PAYLOAD);
+			restDatatake.setDatatakeId(TEST_DATATAKE_ID);
+
+			RestDatatakeGroup restDtGroup = new RestDatatakeGroup();
+			restDtGroup.setMissionCode(testMissionData[0]);
+			restDtGroup.setDtGroupIdentifier(TEST_DTGROUP_ID);
+			restDtGroup.getDatatakes().add(restDatatake);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.createDatatakeGroup(restDtGroup);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDatatakeGroupTests.createReturnsBadRequestOnDatatakeInOtherGroup");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -436,6 +553,30 @@ class DtgroupControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDatatakeGroupsTests.countReturnsNotFoundOnInvalidInput");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#countDatatakeGroups(java.lang.String, java.lang.String, java.lang.String)}.
+		 */
+		@Test
+		@DisplayName("count returns 400 BAD_REQUEST on invalid start times")
+		final void countReturnsBadRequestOnInvalidStartTimes() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDatatake(testMissionData[0], dtGroup);
+
+			// wrong time interval selection
+			ResponseEntity<?> response = dgci.countDatatakeGroups(TEST_DTGROUP_ID, START_TIME_TO, START_TIME_FROM);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for bad start times");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			// unparseable start time
+			response = dgci.countDatatakeGroups(TEST_DTGROUP_ID, "not-a-time", START_TIME_TO);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for unparseable start time");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CountDatatakeGroupsTests.countReturnsBadRequestOnInvalidStartTimes");
 		}
 
 	}
@@ -499,6 +640,20 @@ class DtgroupControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDatatakeGroupByIdTests.byidReturnsForbiddenOnSecurityException");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#getDatatakeGroupById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("get by ID returns 400 BAD_REQUEST on missing database ID")
+		final void byidReturnsBadRequestOnMissingId() {
+			ResponseEntity<RestDatatakeGroup> response = dgci.getDatatakeGroupById(null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDatatakeGroupByIdTests.byidReturnsBadRequestOnMissingId");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -557,6 +712,40 @@ class DtgroupControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDatatakeGroupByIdTests.deleteReturnsForbiddenOnSecurityException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#deleteDatatakeGroupById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("delete removes the datatakes from the group without deleting them")
+		final void deleteKeepsDatatakes() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			long datatakeDbid = createTestDatatake(testMissionData[0], dtGroup);
+
+			ResponseEntity<?> response = dgci.deleteDatatakeGroupById(dtGroup.getId());
+
+			assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode(), "Unexpected HTTP status code");
+
+			Optional<Datatake> datatake = RepositoryService.getDatatakeRepository().findById(datatakeDbid);
+			assertTrue(datatake.isPresent(), "Datatake deleted");
+			assertNull(datatake.get().getDatatakeGroup(), "Datatake still assigned to datatake group");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDatatakeGroupByIdTests.deleteKeepsDatatakes");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#deleteDatatakeGroupById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("delete returns 400 BAD_REQUEST on missing database ID")
+		final void deleteReturnsBadRequestOnMissingId() {
+			ResponseEntity<?> response = dgci.deleteDatatakeGroupById(null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDatatakeGroupByIdTests.deleteReturnsBadRequestOnMissingId");
 		}
 
 	}
@@ -691,6 +880,58 @@ class DtgroupControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeGroupTests.modifyReturnsForbiddenOnSecurityException");
 		}
 		
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#modifyDatatakeGroup(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup)}.
+		 */
+		@Test
+		@DisplayName("modify returns 409 CONFLICT on concurrent modification")
+		final void modifyReturnsConflictOnVersionMismatch() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDatatake(testMissionData[0], dtGroup);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.getDatatakeGroupById(dtGroup.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestDatatakeGroup restDtGroup = response.getBody();
+			restDtGroup.setDtGroupIdentifier("something");
+			restDtGroup.setVersion(restDtGroup.getVersion() + 1);
+
+			response = dgci.modifyDatatakeGroup(restDtGroup.getId(), restDtGroup);
+
+			assertEquals(HttpStatus.CONFLICT, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeGroupTests.modifyReturnsConflictOnVersionMismatch");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#modifyDatatakeGroup(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup)}.
+		 */
+		@Test
+		@DisplayName("modify returns 400 BAD_REQUEST on duplicate datatake group identifier")
+		final void modifyReturnsBadRequestOnDuplicateIdentifier() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDtGroup(testMissionData[0], TEST_DTGROUP_ID_OTHER);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.getDatatakeGroupById(dtGroup.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestDatatakeGroup restDtGroup = response.getBody();
+			restDtGroup.setDtGroupIdentifier(TEST_DTGROUP_ID_OTHER);
+
+			response = dgci.modifyDatatakeGroup(restDtGroup.getId(), restDtGroup);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeGroupTests.modifyReturnsBadRequestOnDuplicateIdentifier");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -705,7 +946,7 @@ class DtgroupControllerTest {
 		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#addDatatake(java.lang.Long, java.lang.String, java.lang.String, java.lang.String)}.
 		 */
 		@Test
-		@DisplayName("add returns 201 CREATED with the changed datatake group")
+		@DisplayName("add returns 200 OK with the changed datatake group")
 		final void testAddDatatake() {
 			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
 			createTestDatatake(testMissionData[0], null);
@@ -753,6 +994,74 @@ class DtgroupControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatatakeTests.addReturnsForbiddenOnSecurityException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#addDatatake(java.lang.Long, java.lang.String, java.lang.String, java.lang.String)}.
+		 */
+		@Test
+		@DisplayName("add returns 304 NOT_MODIFIED if the group already contains the datatake ID")
+		final void addReturnsNotModifiedOnExistingDatatakeId() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDatatake(testMissionData[0], dtGroup);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.addDatatake(dtGroup.getId(), TEST_SC_CODE, TEST_PAYLOAD, TEST_DATATAKE_ID);
+
+			assertEquals(HttpStatus.NOT_MODIFIED, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatatakeTests.addReturnsNotModifiedOnExistingDatatakeId");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#addDatatake(java.lang.Long, java.lang.String, java.lang.String, java.lang.String)}.
+		 */
+		@Test
+		@DisplayName("add returns 404 NOT_FOUND on unknown datatake")
+		final void addReturnsNotFoundOnUnknownDatatake() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.addDatatake(dtGroup.getId(), TEST_SC_CODE, TEST_PAYLOAD, TEST_DATATAKE_ID);
+
+			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatatakeTests.addReturnsNotFoundOnUnknownDatatake");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#addDatatake(java.lang.Long, java.lang.String, java.lang.String, java.lang.String)}.
+		 */
+		@Test
+		@DisplayName("add returns 400 BAD_REQUEST if the datatake belongs to another group")
+		final void addReturnsBadRequestOnDatatakeInOtherGroup() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			DatatakeGroup otherDtGroup = createTestDtGroup(testMissionData[0], TEST_DTGROUP_ID_OTHER);
+			createTestDatatake(testMissionData[0], otherDtGroup);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.addDatatake(dtGroup.getId(), TEST_SC_CODE, TEST_PAYLOAD, TEST_DATATAKE_ID);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatatakeTests.addReturnsBadRequestOnDatatakeInOtherGroup");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#addDatatake(java.lang.Long, java.lang.String, java.lang.String, java.lang.String)}.
+		 */
+		@Test
+		@DisplayName("add returns 400 BAD_REQUEST on missing datatake identification")
+		final void addReturnsBadRequestOnMissingDatatakeId() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDatatake(testMissionData[0], null);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.addDatatake(dtGroup.getId(), TEST_SC_CODE, TEST_PAYLOAD, null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatatakeTests.addReturnsBadRequestOnMissingDatatakeId");
 		}
 
 	}
@@ -816,6 +1125,40 @@ class DtgroupControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "RemoveDatatakeTests.removeReturnsNotFoundOnInvalidInput");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#removeDatatake(java.lang.Long, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("remove returns 404 NOT_FOUND if the datatake does not belong to the group")
+		final void removeReturnsNotFoundOnDatatakeNotInGroup() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			long datatakeDbid = createTestDatatake(testMissionData[0], null);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.removeDatatake(datatakeDbid, dtGroup.getId());
+
+			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "RemoveDatatakeTests.removeReturnsNotFoundOnDatatakeNotInGroup");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DtgroupController#removeDatatake(java.lang.Long, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("remove returns 400 BAD_REQUEST on missing datatake database ID")
+		final void removeReturnsBadRequestOnMissingDatatakeId() {
+			DatatakeGroup dtGroup = createTestDtGroup(testMissionData[0]);
+			createTestDatatake(testMissionData[0], dtGroup);
+
+			ResponseEntity<RestDatatakeGroup> response = dgci.removeDatatake(null, dtGroup.getId());
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "RemoveDatatakeTests.removeReturnsBadRequestOnMissingDatatakeId");
 		}
 
 	}
