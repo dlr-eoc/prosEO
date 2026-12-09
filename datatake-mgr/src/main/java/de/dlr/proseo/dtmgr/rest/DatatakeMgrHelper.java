@@ -289,17 +289,19 @@ public class DatatakeMgrHelper {
 	}
 
 	/**
-	 * Parse the given sensing start time limits
+	 * Parse the given sensing start time limits of a selection request
 	 *
 	 * @param startTimeFrom earliest sensing start time (optional)
 	 * @param startTimeTo latest sensing start time (optional)
-	 * @param datatakeId the (external) datatake ID (optional, for logging only)
+	 * @param selectionContext a short description of the objects to select (e. g. "datatakes", "datatake groups"),
+	 *        used in the error message only
 	 * @return an array of two instants (lower and upper limit, either may be null)
 	 * @throws IllegalArgumentException if any of the time limits is invalid or the lower limit is after the upper limit
 	 */
-	public Instant[] parseSensingStartTimes(String startTimeFrom, String startTimeTo, String datatakeId)
+	public Instant[] parseSensingStartTimes(String startTimeFrom, String startTimeTo, String selectionContext)
 			throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> parseSensingStartTimes({}, {}, {})", startTimeFrom, startTimeTo, datatakeId);
+		if (logger.isTraceEnabled()) logger.trace(">>> parseSensingStartTimes({}, {}, {})", startTimeFrom, startTimeTo,
+				selectionContext);
 
 		Instant sensingStartTimeFrom = null, sensingStartTimeTo = null;
 		try {
@@ -311,11 +313,11 @@ public class DatatakeMgrHelper {
 			}
 		} catch (DateTimeParseException e) {
 			throw new IllegalArgumentException(
-					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, datatakeId));
+					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, selectionContext));
 		}
 		if (null != sensingStartTimeFrom && null != sensingStartTimeTo && sensingStartTimeFrom.isAfter(sensingStartTimeTo)) {
 			throw new IllegalArgumentException(
-					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, datatakeId));
+					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, selectionContext));
 		}
 
 		return new Instant[] { sensingStartTimeFrom, sensingStartTimeTo };

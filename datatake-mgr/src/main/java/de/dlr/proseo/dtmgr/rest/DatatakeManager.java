@@ -266,7 +266,7 @@ public class DatatakeManager {
 			}
 		}
 		
-		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, datatakeId);
+		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, "datatakes");
 
 		// Get the datatake list
 		List<Datatake> datatakes = selectDatatakes(spacecraftCode, payload, datatakeId, sensingStartTimes[0], sensingStartTimes[1],
@@ -340,7 +340,7 @@ public class DatatakeManager {
 		if (logger.isTraceEnabled()) logger.trace(">>> countDatatakes({}, {}, {}, {}, {})", spacecraftCode, payload, datatakeId,
 				startTimeFrom, startTimeTo);
 
-		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, datatakeId);
+		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, "datatakes");
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> query = cb.createQuery(Long.class);

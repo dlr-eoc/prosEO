@@ -21,7 +21,7 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DATATAKE_ALREADY_PROCESSED			(3205, Level.WARN, false, "Datatake {0} for spacecraft {1} has already been processed", ""),
 	DATATAKES_RETRIEVED					(3206, Level.INFO, false, "{0} datatakes retrieved for spacecraft {1}", ""),
 	DATATAKE_PROCESSED					(3207, Level.INFO, false, "Datatake {0} for spacecraft {1} marked as processed", ""),
-	INVALID_START_TIMES					(3208, Level.ERROR, false, "Sensing start time limit {0} or start time limit {1} invalid for datatake {2}", ""),
+	INVALID_START_TIMES					(3208, Level.ERROR, false, "Invalid sensing start time limits {0} to {1} for selection of {2}", ""),
 	NO_DATATAKES_FOUND					(3209, Level.ERROR, false, "No datatakes with given search criteria found for mission {0}", ""),
 	INVALID_SORT_CRITERION				(3210, Level.ERROR, false, "Invalid sort criterion ''{0}''", ""),
 	DATATAKE_ID_MISSING					(3211, Level.ERROR, false, "Datatake database ID not set", ""),
