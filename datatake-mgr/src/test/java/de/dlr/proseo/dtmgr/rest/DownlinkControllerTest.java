@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -79,6 +80,7 @@ class DownlinkControllerTest {
 	private static final String TEST_PAYLOAD = "payloadX";
 	private static final String TEST_DOWNLINK_ID = "dl-2026-001";
 	private static final String TEST_DOWNLINK_ID_INVALID = "dl-2026-002";
+	private static final String TEST_DOWNLINK_ID_OTHER = "dl-2026-003";
 	private static final String TEST_CHANNEL = "ch1";
 	private static final String TEST_DATATAKE_ID = "dt-2026-001";
 	private static final Instant TEST_START_TIME = Instant.from(OrbitTimeFormatter.parse("2026-01-13T09:23:45.637000"));
@@ -96,7 +98,7 @@ class DownlinkControllerTest {
 
 	
 	/** A logger for this class */
-	private static ProseoLogger logger = new ProseoLogger(DtgroupControllerTest.class);
+	private static ProseoLogger logger = new ProseoLogger(DownlinkControllerTest.class);
 	
 	/** The datatake group controller under test */
 	@Autowired
@@ -195,15 +197,32 @@ class DownlinkControllerTest {
 		
 	}
 	
+	/**
+	 * Create a downlink with the standard test downlink ID for the given mission
+	 *
+	 * @param missionCode the mission to create the downlink for
+	 * @return the newly created downlink
+	 */
 	private Downlink createTestDownlink(String missionCode) {
+		return createTestDownlink(missionCode, TEST_DOWNLINK_ID);
+	}
+
+	/**
+	 * Create a downlink with the given downlink ID for the given mission
+	 *
+	 * @param missionCode the mission to create the downlink for
+	 * @param downlinkId the downlink ID
+	 * @return the newly created downlink
+	 */
+	private Downlink createTestDownlink(String missionCode, String downlinkId) {
 		
 		Spacecraft spacecraft = RepositoryService.getSpacecraftRepository().findByMissionAndCode(missionCode, TEST_SC_CODE);
 		
-		logger.trace("... creating downlink {}", TEST_DOWNLINK_ID);
+		logger.trace("... creating downlink {}", downlinkId);
 		
 		Downlink downlink = new Downlink();
 		downlink.setSpacecraft(spacecraft);
-		downlink.setDownlinkId(TEST_DOWNLINK_ID);
+		downlink.setDownlinkId(downlinkId);
 		downlink.getChannels().add(TEST_CHANNEL);
 		
 		logger.trace("... adding orbital passes");
@@ -223,6 +242,19 @@ class DownlinkControllerTest {
 		return downlink;
 	}
 	
+	/**
+	 * Link the given data segment to the given downlink (both sides of the association)
+	 *
+	 * @param downlink the downlink
+	 * @param dataSegment the data segment to link
+	 * @return the downlink after saving
+	 */
+	private Downlink linkTestDataSegment(Downlink downlink, DataSegment dataSegment) {
+		dataSegment.setDownlink(downlink);
+		downlink.getDataSegments().add(dataSegment);
+		return RepositoryService.getDownlinkRepository().save(downlink);
+	}
+
 	/**
 	 * Create a datatake for the given mission
 	 * 
@@ -338,6 +370,29 @@ class DownlinkControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDownlinksTests.getReturnsNotFoundOnEntityNotFoundException");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#getDownlinks(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.Long, java.lang.Long, java.lang.String[])}.
+		 */
+		@Test
+		@DisplayName("get returns 400 BAD_REQUEST on invalid sort criteria")
+		final void getReturnsBadRequestOnInvalidSortCriterion() {
+			createTestDownlink(testMissionData[0]);
+
+			// unknown attribute, invalid sort direction, too many tokens, attempted SQL injection
+			String[][] invalidOrderBys = { { "unknownAttribute" }, { "id SIDEWAYS" }, { "id ASC extra" },
+					{ "id; DROP TABLE downlink" } };
+
+			for (String[] invalidOrderBy: invalidOrderBys) {
+				ResponseEntity<List<RestDownlink>> response = dlci.getDownlinks(TEST_SC_CODE, TEST_GS_ID, TEST_DOWNLINK_ID,
+						START_TIME_FROM, START_TIME_TO, RECORD_FROM, RECORD_TO, invalidOrderBy);
+
+				assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for " + invalidOrderBy[0]);
+				assertFalse(response.hasBody(), "Unexpected body returned");
+			}
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDownlinksTests.getReturnsBadRequestOnInvalidSortCriterion");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -433,6 +488,118 @@ class DownlinkControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDownlinksTests.createReturnsForbiddenOnCrossMissionAccess");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#createDownlink(de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("create returns 201 CREATED with the given data segments linked")
+		final void testCreateDownlinkWithDataSegments() {
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+
+			RestDownlink restDownlink = new RestDownlink();
+			restDownlink.setMissionCode(testMissionData[0]);
+			restDownlink.setSpacecraftCode(TEST_SC_CODE);
+			restDownlink.setDownlinkId(TEST_DOWNLINK_ID);
+			RestGroundStation restGroundStation = new RestGroundStation();
+			restGroundStation.setStationId(TEST_GS_ID);
+			RestOrbitalPass restOrbitalPass = new RestOrbitalPass();
+			restOrbitalPass.setGroundStation(restGroundStation);
+			restDownlink.getPasses().add(restOrbitalPass);
+			restDownlink.getDataSegments().add(restDataSegment);
+
+			ResponseEntity<RestDownlink> response = dlci.createDownlink(restDownlink);
+
+			assertEquals(HttpStatus.CREATED, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+			assertEquals(1, response.getBody().getDataSegments().size(), "Unexpected number of data segments");
+			assertEquals(restDataSegment.getId(), response.getBody().getDataSegments().get(0).getId(), "Data segment mismatch");
+			assertEquals(TEST_DOWNLINK_ID, response.getBody().getDataSegments().get(0).getDownlinkId(),
+					"Downlink not set in data segment");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDownlinksTests.testCreateDownlinkWithDataSegments");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#createDownlink(de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("create returns 400 BAD_REQUEST on duplicate downlink ID")
+		final void createReturnsBadRequestOnDuplicateDownlinkId() {
+			createTestDownlink(testMissionData[0]);
+
+			RestDownlink restDownlink = new RestDownlink();
+			restDownlink.setMissionCode(testMissionData[0]);
+			restDownlink.setSpacecraftCode(TEST_SC_CODE);
+			restDownlink.setDownlinkId(TEST_DOWNLINK_ID);
+			RestGroundStation restGroundStation = new RestGroundStation();
+			restGroundStation.setStationId(TEST_GS_ID);
+			RestOrbitalPass restOrbitalPass = new RestOrbitalPass();
+			restOrbitalPass.setGroundStation(restGroundStation);
+			restDownlink.getPasses().add(restOrbitalPass);
+
+			ResponseEntity<RestDownlink> response = dlci.createDownlink(restDownlink);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDownlinksTests.createReturnsBadRequestOnDuplicateDownlinkId");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#createDownlink(de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("create returns 400 BAD_REQUEST on unknown ground station")
+		final void createReturnsBadRequestOnUnknownGroundStation() {
+			RestDownlink restDownlink = new RestDownlink();
+			restDownlink.setMissionCode(testMissionData[0]);
+			restDownlink.setSpacecraftCode(TEST_SC_CODE);
+			restDownlink.setDownlinkId(TEST_DOWNLINK_ID);
+			RestGroundStation restGroundStation = new RestGroundStation();
+			restGroundStation.setStationId("GS-unknown");
+			RestOrbitalPass restOrbitalPass = new RestOrbitalPass();
+			restOrbitalPass.setGroundStation(restGroundStation);
+			restDownlink.getPasses().add(restOrbitalPass);
+
+			ResponseEntity<RestDownlink> response = dlci.createDownlink(restDownlink);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDownlinksTests.createReturnsBadRequestOnUnknownGroundStation");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#createDownlink(de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("create returns 400 BAD_REQUEST if a data segment belongs to another downlink")
+		final void createReturnsBadRequestOnDataSegmentInOtherDownlink() {
+			Downlink otherDownlink = createTestDownlink(testMissionData[0], TEST_DOWNLINK_ID_OTHER);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			linkTestDataSegment(otherDownlink, datatake.getDataSegments().iterator().next());
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+
+			RestDownlink restDownlink = new RestDownlink();
+			restDownlink.setMissionCode(testMissionData[0]);
+			restDownlink.setSpacecraftCode(TEST_SC_CODE);
+			restDownlink.setDownlinkId(TEST_DOWNLINK_ID);
+			RestGroundStation restGroundStation = new RestGroundStation();
+			restGroundStation.setStationId(TEST_GS_ID);
+			RestOrbitalPass restOrbitalPass = new RestOrbitalPass();
+			restOrbitalPass.setGroundStation(restGroundStation);
+			restDownlink.getPasses().add(restOrbitalPass);
+			restDownlink.getDataSegments().add(restDataSegment);
+
+			ResponseEntity<RestDownlink> response = dlci.createDownlink(restDownlink);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDownlinksTests.createReturnsBadRequestOnDataSegmentInOtherDownlink");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -476,6 +643,30 @@ class DownlinkControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDownlinksTests.countReturnsNotFoundOnInvalidInput");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#countDownlinks(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String)}.
+		 */
+		@Test
+		@DisplayName("count returns 400 BAD_REQUEST on invalid start times")
+		final void countReturnsBadRequestOnInvalidStartTimes() {
+			createTestDownlink(testMissionData[0]);
+
+			// wrong time interval selection
+			ResponseEntity<?> response = dlci.countDownlinks(TEST_SC_CODE, TEST_GS_ID, TEST_DOWNLINK_ID,
+					START_TIME_TO, START_TIME_FROM);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for bad start times");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			// unparseable start time
+			response = dlci.countDownlinks(TEST_SC_CODE, TEST_GS_ID, TEST_DOWNLINK_ID, "not-a-time", START_TIME_TO);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for unparseable start time");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CountDownlinksTests.countReturnsBadRequestOnInvalidStartTimes");
 		}
 
 	}
@@ -530,11 +721,24 @@ class DownlinkControllerTest {
 			
 			ResponseEntity<RestDownlink> response = dlci.getDownlinkById(downlink.getId());
 	
-			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
-			assertTrue(response.hasBody(), "Response body missing");
-			assertEquals(TEST_DOWNLINK_ID, response.getBody().getDownlinkId(), "Downlink ID mismatch");
+			assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDownlinkByIdTests.byidReturnsForbiddenOnSecurityException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#getDownlinkById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("getById returns 400 BAD_REQUEST on missing database ID")
+		final void byidReturnsBadRequestOnMissingId() {
+			ResponseEntity<RestDownlink> response = dlci.getDownlinkById(null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDownlinkByIdTests.byidReturnsBadRequestOnMissingId");
 		}
 
 	}
@@ -592,6 +796,44 @@ class DownlinkControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDownlinkByIdTests.deleteReturnsForbiddenOnSecurityException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#deleteDownlinkById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("delete removes the data segments from the downlink without deleting them")
+		final void deleteKeepsDataSegments() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			DataSegment dataSegment = datatake.getDataSegments().iterator().next();
+			downlink = linkTestDataSegment(downlink, dataSegment);
+
+			ResponseEntity<?> response = dlci.deleteDownlinkById(downlink.getId());
+
+			assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode(), "Unexpected HTTP status code");
+
+			Optional<Datatake> optDatatake = RepositoryService.getDatatakeRepository().findById(datatake.getId());
+			assertTrue(optDatatake.isPresent(), "Datatake deleted");
+			assertEquals(1, optDatatake.get().getDataSegments().size(), "Data segment deleted");
+			assertNull(optDatatake.get().getDataSegments().iterator().next().getDownlink(),
+					"Data segment still linked to downlink");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDownlinkByIdTests.deleteKeepsDataSegments");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#deleteDownlinkById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("delete returns 400 BAD_REQUEST on missing database ID")
+		final void deleteReturnsBadRequestOnMissingId() {
+			ResponseEntity<?> response = dlci.deleteDownlinkById(null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteDownlinkByIdTests.deleteReturnsBadRequestOnMissingId");
 		}
 
 	}
@@ -719,6 +961,108 @@ class DownlinkControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDownlinkTests.modifyReturnsForbiddenOnSecurityException");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#modifyDownlink(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("modify returns 200 OK with the data segments linked as given")
+		final void testModifyDownlinkDataSegments() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+
+			ResponseEntity<RestDownlink> response = dlci.getDownlinkById(downlink.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestDownlink restDownlink = response.getBody();
+			restDownlink.getDataSegments().add(restDataSegment);
+
+			response = dlci.modifyDownlink(restDownlink.getId(), restDownlink);
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+			assertEquals(1, response.getBody().getDataSegments().size(), "Unexpected number of data segments");
+			assertEquals(restDataSegment.getId(), response.getBody().getDataSegments().get(0).getId(), "Data segment mismatch");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDownlinkTests.testModifyDownlinkDataSegments");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#modifyDownlink(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("modify returns 409 CONFLICT on concurrent modification")
+		final void modifyReturnsConflictOnVersionMismatch() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+
+			ResponseEntity<RestDownlink> response = dlci.getDownlinkById(downlink.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestDownlink restDownlink = response.getBody();
+			restDownlink.setDownlinkId("something");
+			restDownlink.setVersion(restDownlink.getVersion() + 1);
+
+			response = dlci.modifyDownlink(restDownlink.getId(), restDownlink);
+
+			assertEquals(HttpStatus.CONFLICT, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDownlinkTests.modifyReturnsConflictOnVersionMismatch");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#modifyDownlink(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("modify returns 400 BAD_REQUEST on changed spacecraft")
+		final void modifyReturnsBadRequestOnChangedSpacecraft() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+
+			ResponseEntity<RestDownlink> response = dlci.getDownlinkById(downlink.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestDownlink restDownlink = response.getBody();
+			restDownlink.setSpacecraftCode("OTHER");
+
+			response = dlci.modifyDownlink(restDownlink.getId(), restDownlink);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDownlinkTests.modifyReturnsBadRequestOnChangedSpacecraft");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#modifyDownlink(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDownlink)}.
+		 */
+		@Test
+		@DisplayName("modify returns 400 BAD_REQUEST on duplicate downlink ID")
+		final void modifyReturnsBadRequestOnDuplicateDownlinkId() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			createTestDownlink(testMissionData[0], TEST_DOWNLINK_ID_OTHER);
+
+			ResponseEntity<RestDownlink> response = dlci.getDownlinkById(downlink.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestDownlink restDownlink = response.getBody();
+			restDownlink.setDownlinkId(TEST_DOWNLINK_ID_OTHER);
+
+			response = dlci.modifyDownlink(restDownlink.getId(), restDownlink);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDownlinkTests.modifyReturnsBadRequestOnDuplicateDownlinkId");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -793,6 +1137,85 @@ class DownlinkControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatasegmentTests.addReturnsForbiddenOnSecurityException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#addDataSegment(java.lang.Long, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("add returns 304 NOT_MODIFIED if the downlink already contains the data segment")
+		final void addReturnsNotModifiedOnExistingDataSegment() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+			linkTestDataSegment(downlink, datatake.getDataSegments().iterator().next());
+
+			ResponseEntity<RestDownlink> response = dlci.addDataSegment(downlink.getId(), restDataSegment.getSpacecraftCode(),
+					restDataSegment.getPayloadName(), restDataSegment.getDatatakeId(), restDataSegment.getSegmentNumber());
+
+			assertEquals(HttpStatus.NOT_MODIFIED, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatasegmentTests.addReturnsNotModifiedOnExistingDataSegment");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#addDataSegment(java.lang.Long, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("add returns 404 NOT_FOUND on unknown data segment")
+		final void addReturnsNotFoundOnUnknownDataSegment() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+
+			ResponseEntity<RestDownlink> response = dlci.addDataSegment(downlink.getId(), restDataSegment.getSpacecraftCode(),
+					restDataSegment.getPayloadName(), restDataSegment.getDatatakeId(), 99L);
+
+			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatasegmentTests.addReturnsNotFoundOnUnknownDataSegment");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#addDataSegment(java.lang.Long, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("add returns 400 BAD_REQUEST if the data segment belongs to another downlink")
+		final void addReturnsBadRequestOnDataSegmentInOtherDownlink() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Downlink otherDownlink = createTestDownlink(testMissionData[0], TEST_DOWNLINK_ID_OTHER);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+			linkTestDataSegment(otherDownlink, datatake.getDataSegments().iterator().next());
+
+			ResponseEntity<RestDownlink> response = dlci.addDataSegment(downlink.getId(), restDataSegment.getSpacecraftCode(),
+					restDataSegment.getPayloadName(), restDataSegment.getDatatakeId(), restDataSegment.getSegmentNumber());
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatasegmentTests.addReturnsBadRequestOnDataSegmentInOtherDownlink");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#addDataSegment(java.lang.Long, java.lang.String, java.lang.String, java.lang.String, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("add returns 400 BAD_REQUEST on missing segment number")
+		final void addReturnsBadRequestOnMissingSegmentNumber() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			RestDataSegment restDataSegment = DatatakeUtil.toRestDatatake(datatake).getDataSegments().get(0);
+
+			ResponseEntity<RestDownlink> response = dlci.addDataSegment(downlink.getId(), restDataSegment.getSpacecraftCode(),
+					restDataSegment.getPayloadName(), restDataSegment.getDatatakeId(), null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "AddDatasegmentTests.addReturnsBadRequestOnMissingSegmentNumber");
 		}
 
 	}
@@ -870,8 +1293,7 @@ class DownlinkControllerTest {
 			Datatake datatake = createTestDatatake(testMissionData2[0]);
 			DataSegment dataSegment = datatake.getDataSegments().iterator().next();
 
-			downlink.getDataSegments().add(dataSegment);
-			downlink = RepositoryService.getDownlinkRepository().save(downlink);
+			downlink = linkTestDataSegment(downlink, dataSegment);
 
 			ResponseEntity<RestDownlink> response = dlci.removeDataSegment(dataSegment.getId(), downlink.getId());
 			
@@ -879,6 +1301,40 @@ class DownlinkControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "RemoveDatasegmentTests.removeReturnsForbiddenOnSecurityException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#removeDataSegment(java.lang.Long, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("remove returns 404 NOT_FOUND if the data segment does not belong to the downlink")
+		final void removeReturnsNotFoundOnDataSegmentNotInDownlink() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+			Datatake datatake = createTestDatatake(testMissionData[0]);
+			DataSegment dataSegment = datatake.getDataSegments().iterator().next();
+
+			ResponseEntity<RestDownlink> response = dlci.removeDataSegment(dataSegment.getId(), downlink.getId());
+
+			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "RemoveDatasegmentTests.removeReturnsNotFoundOnDataSegmentNotInDownlink");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DownlinkControllerImpl#removeDataSegment(java.lang.Long, java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("remove returns 400 BAD_REQUEST on missing data segment database ID")
+		final void removeReturnsBadRequestOnMissingDataSegmentId() {
+			Downlink downlink = createTestDownlink(testMissionData[0]);
+
+			ResponseEntity<RestDownlink> response = dlci.removeDataSegment(null, downlink.getId());
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "RemoveDatasegmentTests.removeReturnsBadRequestOnMissingDataSegmentId");
 		}
 
 	}
