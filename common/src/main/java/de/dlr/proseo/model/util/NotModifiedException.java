@@ -3,11 +3,12 @@
  *
  * (C) 2026 Dr. Bassler & Co. Managementberatung GmbH
  */
-package de.dlr.proseo.dtmgr.rest;
+package de.dlr.proseo.model.util;
 
 /**
- * Exception indicating that a request was not executed, because it would not change any data (e. g. adding an element which
- * is already present); the REST interface returns HTTP status "NOT_MODIFIED" with the exception message as warning
+ * Exception indicating that a request was not executed, because it would not change any data (e. g. a modification request
+ * with unchanged data or adding an element which is already present); REST interfaces will usually respond with HTTP status
+ * "NOT_MODIFIED" and the exception message as warning
  *
  * @author Dr. Thomas Bassler supported by Claude
  */

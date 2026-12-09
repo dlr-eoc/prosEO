@@ -35,6 +35,7 @@ import de.dlr.proseo.model.dao.DatatakeGroupRepository;
 import de.dlr.proseo.model.dao.DatatakeRepository;
 import de.dlr.proseo.model.dao.MissionRepository;
 import de.dlr.proseo.model.service.SecurityService;
+import de.dlr.proseo.model.util.NotModifiedException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
@@ -258,17 +259,18 @@ public class DatatakeGroupManager {
 	 *
 	 * @param id the database ID of the datatake group
 	 * @param restDatatakeGroup the new state of the datatake group
-	 * @return the datatake group after modification (with incremented version, if anything was changed)
+	 * @return the datatake group after modification (with incremented version)
 	 * @throws IllegalArgumentException if no database ID was given, if mandatory attributes are missing, if the changed identifier
 	 *         is already used by another datatake group, or if any of the datatakes cannot be found or already belongs to another
 	 *         datatake group
 	 * @throws EntityNotFoundException if no datatake group with the given database ID exists
 	 * @throws SecurityException if the datatake group does not belong to the mission the user is logged in to
 	 * @throws ConcurrentModificationException if the datatake group was modified since retrieval by the client
+	 * @throws NotModifiedException if applying the REST datatake group would not change any data
 	 */
 	@Transactional(isolation = Isolation.REPEATABLE_READ)
 	public RestDatatakeGroup modifyDatatakeGroup(Long id, RestDatatakeGroup restDatatakeGroup) throws IllegalArgumentException,
-			EntityNotFoundException, SecurityException, ConcurrentModificationException {
+			EntityNotFoundException, SecurityException, ConcurrentModificationException, NotModifiedException {
 		if (logger.isTraceEnabled()) logger.trace(">>> modifyDatatakeGroup({}, {})", id,
 				(null == restDatatakeGroup ? "null" : restDatatakeGroup.getDtGroupIdentifier()));
 
@@ -308,11 +310,12 @@ public class DatatakeGroupManager {
 		}
 
 		// Save datatake group only if anything was actually changed
-		if (datatakeGroupChanged) {
-			modelDatatakeGroup.incrementVersion();
-			modelDatatakeGroup = datatakeGroupRepo.save(modelDatatakeGroup);
-			logger.log(DatatakeMgrMessage.DATATAKE_GROUP_MODIFIED, id);
+		if (!datatakeGroupChanged) {
+			throw new NotModifiedException(logger.log(DatatakeMgrMessage.DATATAKE_GROUP_NOT_MODIFIED, id));
 		}
+		modelDatatakeGroup.incrementVersion();
+		modelDatatakeGroup = datatakeGroupRepo.save(modelDatatakeGroup);
+		logger.log(DatatakeMgrMessage.DATATAKE_GROUP_MODIFIED, id);
 
 		return DatatakeGroupUtil.toRestDatatakeGroup(modelDatatakeGroup);
 	}

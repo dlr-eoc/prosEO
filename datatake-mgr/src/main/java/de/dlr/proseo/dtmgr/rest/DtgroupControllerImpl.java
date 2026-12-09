@@ -17,7 +17,7 @@ import de.dlr.proseo.dtmgr.rest.model.RestDatatakeGroup;
 import de.dlr.proseo.logging.http.HttpPrefix;
 import de.dlr.proseo.logging.http.ProseoHttp;
 import de.dlr.proseo.logging.logger.ProseoLogger;
-import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
+import de.dlr.proseo.model.util.NotModifiedException;
 import jakarta.persistence.EntityNotFoundException;
 
 /**
@@ -184,12 +184,9 @@ public class DtgroupControllerImpl implements DtgroupController {
 				null == restDatatakeGroup ? null : restDatatakeGroup.getDtGroupIdentifier());
 		
 		try {
-			RestDatatakeGroup changedDatatakeGroup = datatakeGroupManager.modifyDatatakeGroup(id, restDatatakeGroup);
-			if (changedDatatakeGroup.getVersion().equals(restDatatakeGroup.getVersion())) {
-				return new ResponseEntity<>(http.errorHeaders(logger.log(DatatakeMgrMessage.DATATAKE_GROUP_NOT_MODIFIED, id)),
-						HttpStatus.NOT_MODIFIED);
-			}
-			return new ResponseEntity<>(changedDatatakeGroup, HttpStatus.OK);
+			return new ResponseEntity<>(datatakeGroupManager.modifyDatatakeGroup(id, restDatatakeGroup), HttpStatus.OK);
+		} catch (NotModifiedException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_MODIFIED);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (IllegalArgumentException e) {

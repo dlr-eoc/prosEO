@@ -15,7 +15,7 @@ import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
 import de.dlr.proseo.logging.http.HttpPrefix;
 import de.dlr.proseo.logging.http.ProseoHttp;
 import de.dlr.proseo.logging.logger.ProseoLogger;
-import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
+import de.dlr.proseo.model.util.NotModifiedException;
 import jakarta.persistence.EntityNotFoundException;
 
 /**
@@ -97,19 +97,9 @@ public class DatasegmentControllerImpl implements DatasegmentController {
 				null == restDataSegment ? null : restDataSegment.getDatatakeId() + "/" + restDataSegment.getSegmentNumber());
 		
 		try {
-			RestDatatake changedDatatake = datasegmentManager.modifyDataSegment(id, restDataSegment);
-			boolean segmentChanged = false;
-			for (RestDataSegment changedSegment: changedDatatake.getDataSegments()) {
-				if (id.equals(changedSegment.getId())) {
-					segmentChanged = !changedSegment.getVersion().equals(restDataSegment.getVersion());
-					break;
-				}
-			}
-			if (!segmentChanged) {
-				return new ResponseEntity<>(http.errorHeaders(logger.log(DatatakeMgrMessage.DATA_SEGMENT_NOT_MODIFIED, id)),
-						HttpStatus.NOT_MODIFIED);
-			}
-			return new ResponseEntity<>(changedDatatake, HttpStatus.OK);
+			return new ResponseEntity<>(datasegmentManager.modifyDataSegment(id, restDataSegment), HttpStatus.OK);
+		} catch (NotModifiedException e) {
+			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_MODIFIED);
 		} catch (EntityNotFoundException e) {
 			return new ResponseEntity<>(http.errorHeaders(e.getMessage()), HttpStatus.NOT_FOUND);
 		} catch (IllegalArgumentException e) {

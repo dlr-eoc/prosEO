@@ -40,6 +40,7 @@ import de.dlr.proseo.logging.logger.ProseoLogger;
 import de.dlr.proseo.logging.messages.DatatakeMgrMessage;
 import de.dlr.proseo.logging.messages.GeneralMessage;
 import de.dlr.proseo.model.service.SecurityService;
+import de.dlr.proseo.model.util.NotModifiedException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
@@ -461,17 +462,18 @@ public class DatatakeManager {
 	 *
 	 * @param id the database ID of the datatake
 	 * @param restDatatake the new state of the datatake
-	 * @return the datatake after modification (with incremented version, if anything was changed)
+	 * @return the datatake after modification (with incremented version)
 	 * @throws IllegalArgumentException if no database ID was given, if mandatory attributes are missing or invalid, if referenced
 	 *         objects cannot be found or if the datatake identification (spacecraft, payload, datatake ID) was changed
 	 * @throws EntityNotFoundException if no datatake with the given database ID exists
 	 * @throws SecurityException if the datatake does not belong to the mission the user is logged in to
 	 * @throws ConcurrentModificationException if the datatake or any of its data segments was modified since retrieval
 	 *         by the client
+	 * @throws NotModifiedException if applying the REST datatake would not change any data
 	 */
 	@Transactional(isolation = Isolation.REPEATABLE_READ)
 	public RestDatatake modifyDatatake(Long id, RestDatatake restDatatake) throws IllegalArgumentException,
-			EntityNotFoundException, SecurityException, ConcurrentModificationException {
+			EntityNotFoundException, SecurityException, ConcurrentModificationException, NotModifiedException {
 		if (logger.isTraceEnabled()) logger.trace(">>> modifyDatatake({}, {})", id,
 				(null == restDatatake ? "null" : restDatatake.getSpacecraftCode() + "/" + restDatatake.getDatatakeId()));
 
@@ -549,11 +551,12 @@ public class DatatakeManager {
 		}
 
 		// Save datatake only if anything was actually changed
-		if (datatakeChanged) {
-			modelDatatake.incrementVersion();
-			modelDatatake = datatakeRepo.save(modelDatatake);
-			logger.log(DatatakeMgrMessage.DATATAKE_MODIFIED, id);
+		if (!datatakeChanged) {
+			throw new NotModifiedException(logger.log(DatatakeMgrMessage.DATATAKE_NOT_MODIFIED, id));
 		}
+		modelDatatake.incrementVersion();
+		modelDatatake = datatakeRepo.save(modelDatatake);
+		logger.log(DatatakeMgrMessage.DATATAKE_MODIFIED, id);
 
 		return DatatakeUtil.toRestDatatake(modelDatatake);
 	}

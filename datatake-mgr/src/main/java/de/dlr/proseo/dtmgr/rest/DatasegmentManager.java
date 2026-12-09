@@ -27,6 +27,7 @@ import de.dlr.proseo.model.Datatake;
 import de.dlr.proseo.model.Downlink;
 import de.dlr.proseo.model.GroundStation;
 import de.dlr.proseo.model.dao.DatatakeRepository;
+import de.dlr.proseo.model.util.NotModifiedException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
@@ -121,17 +122,17 @@ public class DatasegmentManager {
 	 *
 	 * @param id the database ID of the data segment
 	 * @param restDataSegment the new state of the data segment
-	 * @return the datatake after modification of the data segment (data segment and datatake with incremented version,
-	 *         if anything was changed)
+	 * @return the datatake after modification of the data segment (data segment and datatake with incremented version)
 	 * @throws IllegalArgumentException if no database ID was given, if mandatory attributes are missing or invalid, if referenced
 	 *         objects cannot be found or if the identification of the data segment was changed
 	 * @throws EntityNotFoundException if no data segment with the given database ID exists
 	 * @throws SecurityException if the data segment does not belong to the mission the user is logged in to
 	 * @throws ConcurrentModificationException if the data segment was modified since retrieval by the client
+	 * @throws NotModifiedException if applying the REST data segment would not change any data
 	 */
 	@Transactional(isolation = Isolation.REPEATABLE_READ)
 	public RestDatatake modifyDataSegment(Long id, RestDataSegment restDataSegment) throws IllegalArgumentException,
-			EntityNotFoundException, SecurityException, ConcurrentModificationException {
+			EntityNotFoundException, SecurityException, ConcurrentModificationException, NotModifiedException {
 		if (logger.isTraceEnabled()) logger.trace(">>> modifyDataSegment({}, {})", id, (null == restDataSegment ? "null"
 				: restDataSegment.getDatatakeId() + "/" + restDataSegment.getSegmentNumber()));
 
@@ -167,12 +168,13 @@ public class DatasegmentManager {
 				restDataSegment.getDownlinkId());
 		List<GroundStation> groundStations = helper.findGroundStations(restDataSegment.getGroundStations());
 
-		if (helper.applyDataSegmentChanges(modelSegment, changedSegment, downlink, groundStations)) {
-			modelSegment.incrementVersion();
-			modelDatatake.incrementVersion();
-			modelDatatake = datatakeRepo.save(modelDatatake);
-			logger.log(DatatakeMgrMessage.DATA_SEGMENT_MODIFIED, id);
+		if (!helper.applyDataSegmentChanges(modelSegment, changedSegment, downlink, groundStations)) {
+			throw new NotModifiedException(logger.log(DatatakeMgrMessage.DATA_SEGMENT_NOT_MODIFIED, id));
 		}
+		modelSegment.incrementVersion();
+		modelDatatake.incrementVersion();
+		modelDatatake = datatakeRepo.save(modelDatatake);
+		logger.log(DatatakeMgrMessage.DATA_SEGMENT_MODIFIED, id);
 
 		return DatatakeUtil.toRestDatatake(modelDatatake);
 	}
