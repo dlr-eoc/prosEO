@@ -624,13 +624,11 @@ public class DatatakeGroupManager {
 				(null == modelDatatakeGroup ? "null" : modelDatatakeGroup.getId()),
 				(null == restDatatakes ? "null" : restDatatakes.size()));
 
+		helper.checkFieldSet(restDatatakes, "datatakes[]", "datatake group");
+
 		Set<Datatake> datatakes = new HashSet<>();
-		if (null == restDatatakes) {
-			return datatakes;
-		}
 
 		for (RestDatatake restDatatake: restDatatakes) {
-			helper.checkFieldSet(restDatatake, "datatakes[]", "datatake group");
 			helper.checkFieldSet(restDatatake.getSpacecraftCode(), "spacecraftCode", "datatake");
 			helper.checkFieldSet(restDatatake.getPayloadName(), "payloadName", "datatake");
 			helper.checkFieldSet(restDatatake.getDatatakeId(), "datatakeId", "datatake");

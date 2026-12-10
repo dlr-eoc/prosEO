@@ -707,10 +707,10 @@ public class DatatakeManager {
 		helper.checkFieldSet(restDatatake.getSensingStartTime(), "sensingStartTime", "datatake");
 		helper.checkFieldSet(restDatatake.getDatatakeDuration(), "datatakeDuration", "datatake");
 		helper.checkFieldSet(restDatatake.getIsComplete(), "isComplete", "datatake");
+		helper.checkFieldSet(restDatatake.getDataSegments(), "dataSegments[]", "datatake");
 
 		Set<Long> segmentNumbers = new HashSet<>();
 		for (RestDataSegment restDataSegment: restDatatake.getDataSegments()) {
-			helper.checkFieldSet(restDataSegment, "dataSegments[]", "datatake");
 			helper.checkFieldSet(restDataSegment.getSegmentNumber(), "segmentNumber", "data segment");
 			helper.checkFieldSet(restDataSegment.getSensingStartTime(), "sensingStartTime", "data segment");
 			helper.checkFieldSet(restDataSegment.getSegmentDuration(), "segmentDuration", "data segment");

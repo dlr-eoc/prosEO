@@ -73,7 +73,28 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DATATAKE_GROUP_DELETED				(3257, Level.INFO, false, "Datatake group with database ID {0} deleted", ""),
 	DATATAKE_ADDED_TO_GROUP				(3258, Level.INFO, false, "Datatake {0} added to datatake group with database ID {1}", ""),
 	DATATAKE_ALREADY_IN_GROUP			(3259, Level.INFO, false, "Datatake group with database ID {1} already contains a datatake with datatake ID {0}", ""),
-	DATATAKE_REMOVED_FROM_GROUP			(3260, Level.INFO, false, "Datatake with database ID {0} removed from datatake group with database ID {1}", "")
+	DATATAKE_REMOVED_FROM_GROUP			(3260, Level.INFO, false, "Datatake with database ID {0} removed from datatake group with database ID {1}", ""),
+	DOWNLINK_ID_MISSING					(3261, Level.ERROR, false, "Downlink database ID not set", ""),
+	DOWNLINK_DATA_MISSING				(3262, Level.ERROR, false, "Downlink data not set", ""),
+	DOWNLINK_NOT_FOUND_BY_ID			(3263, Level.ERROR, false, "Downlink with database ID {0} not found", ""),
+	NO_DOWNLINKS_FOUND					(3264, Level.ERROR, false, "No downlinks with given search criteria found for mission {0}", ""),
+	DUPLICATE_DOWNLINK					(3265, Level.ERROR, false, "Downlink {0} already exists for spacecraft {1}", ""),
+	CONCURRENT_DOWNLINK_UPDATE			(3266, Level.ERROR, false, "The downlink with database ID {0} has been modified since retrieval by the client", ""),
+	DOWNLINK_SPACECRAFT_CHANGED			(3267, Level.ERROR, false, "Spacecraft {1} of downlink with database ID {0} must not be changed", ""),
+	SEGMENT_SPACECRAFT_MISMATCH			(3268, Level.ERROR, false, "Data segment with database ID {0} does not belong to spacecraft {1} of the downlink", ""),
+	SEGMENT_IN_OTHER_DOWNLINK			(3269, Level.ERROR, false, "Data segment with database ID {0} already belongs to downlink {1}", ""),
+	SEGMENT_NOT_FOUND_FOR_DOWNLINK		(3270, Level.ERROR, false, "Data segment {3} of datatake {2} for spacecraft {0} and payload {1} not found", ""),
+	SEGMENT_NOT_IN_DOWNLINK				(3271, Level.ERROR, false, "Data segment with database ID {0} not found in downlink with database ID {1}", ""),
+	DOWNLINKS_RETRIEVED					(3272, Level.INFO, false, "{0} downlinks retrieved for mission {1}", ""),
+	DOWNLINKS_COUNTED					(3273, Level.INFO, false, "{0} downlinks found for mission {1}", ""),
+	DOWNLINK_RETRIEVED					(3274, Level.INFO, false, "Downlink with database ID {0} retrieved", ""),
+	DOWNLINK_CREATED					(3275, Level.INFO, false, "Downlink {0} created for spacecraft {1} (database ID {2})", ""),
+	DOWNLINK_MODIFIED					(3276, Level.INFO, false, "Downlink with database ID {0} modified", ""),
+	DOWNLINK_NOT_MODIFIED				(3277, Level.INFO, false, "Downlink with database ID {0} not modified (no changes)", ""),
+	DOWNLINK_DELETED					(3278, Level.INFO, false, "Downlink with database ID {0} deleted", ""),
+	SEGMENT_ADDED_TO_DOWNLINK			(3279, Level.INFO, false, "Data segment {1} of datatake {0} added to downlink with database ID {2}", ""),
+	SEGMENT_ALREADY_IN_DOWNLINK			(3280, Level.INFO, false, "Downlink with database ID {2} already contains data segment {1} of datatake {0}", ""),
+	SEGMENT_REMOVED_FROM_DOWNLINK		(3281, Level.INFO, false, "Data segment with database ID {0} removed from downlink with database ID {1}", "")
 
 	;
 
