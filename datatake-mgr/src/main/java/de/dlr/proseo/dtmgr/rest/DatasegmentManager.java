@@ -104,7 +104,7 @@ public class DatasegmentManager {
 		modelSegment.setDownlink(helper.findDownlink(restDataSegment.getMissionCode(), restDataSegment.getSpacecraftCode(),
 				restDataSegment.getDownlinkId()));
 		modelSegment.getGroundStations().addAll(
-				helper.findGroundStations(restDataSegment.getGroundStations().stream().map(gs -> gs.getStationId()).toList()));
+				helper.findGroundStations(restDataSegment.getGroundStations()));
 		em.persist(modelSegment);
 
 		modelDatatake.getDataSegments().add(modelSegment);
@@ -168,7 +168,7 @@ public class DatasegmentManager {
 		Downlink downlink = helper.findDownlink(restDataSegment.getMissionCode(), restDataSegment.getSpacecraftCode(),
 				restDataSegment.getDownlinkId());
 		List<GroundStation> groundStations = 
-				helper.findGroundStations(restDataSegment.getGroundStations().stream().map(gs -> gs.getStationId()).toList());
+				helper.findGroundStations(restDataSegment.getGroundStations());
 
 		if (!helper.applyDataSegmentChanges(modelSegment, changedSegment, downlink, groundStations)) {
 			throw new NotModifiedException(logger.log(DatatakeMgrMessage.DATA_SEGMENT_NOT_MODIFIED, id));
