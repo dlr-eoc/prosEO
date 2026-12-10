@@ -94,7 +94,21 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	DOWNLINK_DELETED					(3278, Level.INFO, false, "Downlink with database ID {0} deleted", ""),
 	SEGMENT_ADDED_TO_DOWNLINK			(3279, Level.INFO, false, "Data segment {1} of datatake {0} added to downlink with database ID {2}", ""),
 	SEGMENT_ALREADY_IN_DOWNLINK			(3280, Level.INFO, false, "Downlink with database ID {2} already contains data segment {1} of datatake {0}", ""),
-	SEGMENT_REMOVED_FROM_DOWNLINK		(3281, Level.INFO, false, "Data segment with database ID {0} removed from downlink with database ID {1}", "")
+	SEGMENT_REMOVED_FROM_DOWNLINK		(3281, Level.INFO, false, "Data segment with database ID {0} removed from downlink with database ID {1}", ""),
+	GROUND_STATION_ID_MISSING			(3282, Level.ERROR, false, "Ground station database ID not set", ""),
+	GROUND_STATION_DATA_MISSING			(3283, Level.ERROR, false, "Ground station data not set", ""),
+	GROUND_STATION_NOT_FOUND_BY_ID		(3284, Level.ERROR, false, "Ground station with database ID {0} not found", ""),
+	NO_GROUND_STATIONS_FOUND			(3285, Level.ERROR, false, "No ground stations with given search criteria found", ""),
+	DUPLICATE_GROUND_STATION			(3286, Level.ERROR, false, "Ground station {0} already exists", ""),
+	CONCURRENT_GROUND_STATION_UPDATE	(3287, Level.ERROR, false, "The ground station with database ID {0} has been modified since retrieval by the client", ""),
+	GROUND_STATION_IN_USE				(3288, Level.ERROR, false, "Cannot delete ground station {0}, because it is referenced by {1} downlinks and {2} data segments", ""),
+	GROUND_STATIONS_RETRIEVED			(3289, Level.INFO, false, "{0} ground stations retrieved", ""),
+	GROUND_STATIONS_COUNTED				(3290, Level.INFO, false, "{0} ground stations found", ""),
+	GROUND_STATION_RETRIEVED			(3291, Level.INFO, false, "Ground station with database ID {0} retrieved", ""),
+	GROUND_STATION_CREATED				(3292, Level.INFO, false, "Ground station {0} created (database ID {1})", ""),
+	GROUND_STATION_MODIFIED				(3293, Level.INFO, false, "Ground station with database ID {0} modified", ""),
+	GROUND_STATION_NOT_MODIFIED			(3294, Level.INFO, false, "Ground station with database ID {0} not modified (no changes)", ""),
+	GROUND_STATION_DELETED				(3295, Level.INFO, false, "Ground station with database ID {0} deleted", "")
 
 	;
 
