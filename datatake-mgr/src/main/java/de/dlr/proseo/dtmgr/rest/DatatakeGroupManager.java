@@ -446,8 +446,8 @@ public class DatatakeGroupManager {
 	 * @param dtGroupIdentifier the (external) datatake group identifier (optional)
 	 * @param sensingStartTimeFrom earliest sensing start time of a datatake in the group (optional)
 	 * @param sensingStartTimeTo latest sensing start time of a datatake in the group (optional)
-	 * @param recordFrom first record of filtered and ordered result to return
-	 * @param recordTo last record of filtered and ordered result to return (optional)
+	 * @param recordFrom first record of filtered and ordered result to return (inclusive, numbered from 0)
+	 * @param recordTo last record of filtered and ordered result to return (inclusive, optional)
 	 * @param orderBy array of strings containing a column name and an optional sort direction (ASC/DESC), may be null or empty
 	 * @return a list of datatake groups ordered as requested, reduced to the record range requested
 	 * @throws IllegalArgumentException if any of the sort criteria is invalid
@@ -470,13 +470,12 @@ public class DatatakeGroupManager {
 
 		TypedQuery<DatatakeGroup> typedQuery = em.createQuery(query);
 
-		// Record range (record numbers follow the convention of the Order Manager: recordTo is exclusive)
-		if (null != recordFrom && 0 <= recordFrom) {
-			typedQuery.setFirstResult((int) Math.min(recordFrom, Integer.MAX_VALUE));
-		}
+		// Record range (records are numbered from 0, and both limits are inclusive,
+		// e. g. recordFrom == recordTo == 10 returns exactly record number 10)
+		long firstRecord = (null == recordFrom || recordFrom < 0 ? 0L : recordFrom);
+		typedQuery.setFirstResult((int) Math.min(firstRecord, Integer.MAX_VALUE));
 		if (null != recordTo && 0 <= recordTo) {
-			long firstRecord = (null == recordFrom || recordFrom < 0 ? 0L : recordFrom);
-			typedQuery.setMaxResults((int) Math.min(recordTo - firstRecord, Integer.MAX_VALUE));
+			typedQuery.setMaxResults((int) Math.min(recordTo - firstRecord + 1, Integer.MAX_VALUE));
 		}
 
 		return typedQuery.getResultList();
