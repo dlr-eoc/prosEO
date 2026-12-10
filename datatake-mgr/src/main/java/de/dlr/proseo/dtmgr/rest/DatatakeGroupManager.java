@@ -123,7 +123,7 @@ public class DatatakeGroupManager {
 		if (null != recordTo && recordTo < recordFrom) {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.BOUNDS_MISMATCH, recordFrom, recordTo));
 		}
-		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, "datatake groups");
+		Instant[] sensingStartTimes = helper.parseTimeInterval(startTimeFrom, startTimeTo, "datatake groups");
 
 		// Get the datatake group list
 		List<DatatakeGroup> datatakeGroups = selectDatatakeGroups(dtGroupIdentifier, sensingStartTimes[0], sensingStartTimes[1],
@@ -161,7 +161,7 @@ public class DatatakeGroupManager {
 		if (logger.isTraceEnabled()) logger.trace(">>> countDatatakeGroups({}, {}, {})", dtGroupIdentifier, startTimeFrom,
 				startTimeTo);
 
-		Instant[] sensingStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, "datatake groups");
+		Instant[] sensingStartTimes = helper.parseTimeInterval(startTimeFrom, startTimeTo, "datatake groups");
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> query = cb.createQuery(Long.class);

@@ -131,7 +131,7 @@ public class DownlinkManager {
 		if (null != recordTo && recordTo < recordFrom) {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.BOUNDS_MISMATCH, recordFrom, recordTo));
 		}
-		Instant[] acquisitionStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, "downlinks");
+		Instant[] acquisitionStartTimes = helper.parseTimeInterval(startTimeFrom, startTimeTo, "downlinks");
 
 		// Get the downlink list
 		List<Downlink> downlinks = selectDownlinks(spacecraftCode, stationId, downlinkId, acquisitionStartTimes[0],
@@ -171,7 +171,7 @@ public class DownlinkManager {
 		if (logger.isTraceEnabled()) logger.trace(">>> countDownlinks({}, {}, {}, {}, {})", spacecraftCode, stationId,
 				downlinkId, startTimeFrom, startTimeTo);
 
-		Instant[] acquisitionStartTimes = helper.parseSensingStartTimes(startTimeFrom, startTimeTo, "downlinks");
+		Instant[] acquisitionStartTimes = helper.parseTimeInterval(startTimeFrom, startTimeTo, "downlinks");
 
 		CriteriaBuilder cb = em.getCriteriaBuilder();
 		CriteriaQuery<Long> query = cb.createQuery(Long.class);

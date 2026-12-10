@@ -5,8 +5,8 @@
  */
 package de.dlr.proseo.dtmgr.rest;
 
+import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -289,37 +289,34 @@ public class DatatakeMgrHelper {
 	}
 
 	/**
-	 * Parse the given sensing start time limits of a selection request
+	 * Parse the given limits of a time interval (e. g. from the selection criteria of a query); either limit may be omitted,
+	 * resulting in a half-open or unlimited interval
 	 *
-	 * @param startTimeFrom earliest sensing start time (optional)
-	 * @param startTimeTo latest sensing start time (optional)
-	 * @param selectionContext a short description of the objects to select (e. g. "datatakes", "datatake groups"),
-	 *        used in the error message only
+	 * @param timeFrom the lower limit of the time interval (optional)
+	 * @param timeTo the upper limit of the time interval (optional)
+	 * @param context a short description of what the time interval refers to (e. g. "datatakes", "downlinks"), used in the
+	 *        error message only
 	 * @return an array of two instants (lower and upper limit, either may be null)
-	 * @throws IllegalArgumentException if any of the time limits is invalid or the lower limit is after the upper limit
+	 * @throws IllegalArgumentException if any of the limits is invalid or the lower limit is after the upper limit
 	 */
-	public Instant[] parseSensingStartTimes(String startTimeFrom, String startTimeTo, String selectionContext)
-			throws IllegalArgumentException {
-		if (logger.isTraceEnabled()) logger.trace(">>> parseSensingStartTimes({}, {}, {})", startTimeFrom, startTimeTo,
-				selectionContext);
+	public Instant[] parseTimeInterval(String timeFrom, String timeTo, String context) throws IllegalArgumentException {
+		if (logger.isTraceEnabled()) logger.trace(">>> parseTimeInterval({}, {}, {})", timeFrom, timeTo, context);
 
-		Instant sensingStartTimeFrom = null, sensingStartTimeTo = null;
+		Instant instantFrom = null, instantTo = null;
 		try {
-			if (null != startTimeFrom) {
-				sensingStartTimeFrom = OrbitTimeFormatter.parseDateTime(startTimeFrom);
+			if (null != timeFrom) {
+				instantFrom = OrbitTimeFormatter.parseDateTime(timeFrom);
 			}
-			if (null != startTimeTo) {
-				sensingStartTimeTo = OrbitTimeFormatter.parseDateTime(startTimeTo);
+			if (null != timeTo) {
+				instantTo = OrbitTimeFormatter.parseDateTime(timeTo);
 			}
-		} catch (DateTimeParseException e) {
-			throw new IllegalArgumentException(
-					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, selectionContext));
+		} catch (DateTimeException e) {
+			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_TIME_INTERVAL, timeFrom, timeTo, context));
 		}
-		if (null != sensingStartTimeFrom && null != sensingStartTimeTo && sensingStartTimeFrom.isAfter(sensingStartTimeTo)) {
-			throw new IllegalArgumentException(
-					logger.log(DatatakeMgrMessage.INVALID_START_TIMES, startTimeFrom, startTimeTo, selectionContext));
+		if (null != instantFrom && null != instantTo && instantFrom.isAfter(instantTo)) {
+			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.INVALID_TIME_INTERVAL, timeFrom, timeTo, context));
 		}
 
-		return new Instant[] { sensingStartTimeFrom, sensingStartTimeTo };
+		return new Instant[] { instantFrom, instantTo };
 	}
 }
