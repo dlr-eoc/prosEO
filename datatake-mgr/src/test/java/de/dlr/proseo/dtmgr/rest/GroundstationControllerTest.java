@@ -7,6 +7,7 @@ package de.dlr.proseo.dtmgr.rest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
@@ -30,7 +31,12 @@ import de.dlr.proseo.dtmgr.rest.model.RestDatatake;
 import de.dlr.proseo.dtmgr.rest.model.RestGroundStation;
 import de.dlr.proseo.logging.logger.ProseoLogger;
 import de.dlr.proseo.logging.messages.GeneralMessage;
+import de.dlr.proseo.model.Downlink;
 import de.dlr.proseo.model.GroundStation;
+import de.dlr.proseo.model.Mission;
+import de.dlr.proseo.model.OrbitalPass;
+import de.dlr.proseo.model.Payload;
+import de.dlr.proseo.model.Spacecraft;
 import de.dlr.proseo.model.service.RepositoryService;
 
 /**
@@ -50,6 +56,10 @@ class GroundstationControllerTest {
 	private static final String TEST_GS_ID = "GS1";
 	private static final String TEST_GS_ID_INVALID = "GS2";
 	private static final String TEST_GS_NAME = "Ground Station No. 1";
+	private static final String TEST_MISSION_CODE = "UTM";
+	private static final String TEST_SC_CODE = "PROSEO";
+	private static final String TEST_PAYLOAD = "payloadX";
+	private static final Instant TEST_START_TIME = Instant.parse("2026-01-13T09:23:45.637Z");
 
 	// Test query parameters
 	private static final Long RECORD_FROM = 0L;
@@ -107,6 +117,87 @@ class GroundstationControllerTest {
 		groundStation = RepositoryService.getGroundStationRepository().save(groundStation);
 		
 		return groundStation;
+	}
+
+	/**
+	 * Create a ground station with the given station ID and name
+	 *
+	 * @param stationId the station ID
+	 * @param stationName the station name
+	 * @return the newly created ground station
+	 */
+	private GroundStation createTestGroundStation(String stationId, String stationName) {
+		GroundStation groundStation = new GroundStation();
+		groundStation.setStationId(stationId);
+		groundStation.setStationName(stationName);
+		return RepositoryService.getGroundStationRepository().save(groundStation);
+	}
+
+	/**
+	 * Get the test spacecraft (and its mission) for referencing ground stations, creating them if they do not exist yet
+	 * (other test classes may have created them already)
+	 *
+	 * @return the test spacecraft
+	 */
+	private Spacecraft createTestSpacecraft() {
+		Spacecraft existingSpacecraft = RepositoryService.getSpacecraftRepository().findByMissionAndCode(TEST_MISSION_CODE,
+				TEST_SC_CODE);
+		if (null != existingSpacecraft) {
+			return existingSpacecraft;
+		}
+
+		Mission mission = RepositoryService.getMissionRepository().findByCode(TEST_MISSION_CODE);
+		if (null != mission) {
+			Spacecraft spacecraft = new Spacecraft();
+			spacecraft.setCode(TEST_SC_CODE);
+			spacecraft.setMission(mission);
+			spacecraft = RepositoryService.getSpacecraftRepository().save(spacecraft);
+			mission.getSpacecrafts().add(spacecraft);
+			RepositoryService.getMissionRepository().save(mission);
+			return spacecraft;
+		}
+
+		mission = new Mission();
+		mission.setCode(TEST_MISSION_CODE);
+		mission.setName("ABCD Testing");
+		mission.getProcessingModes().add("NRTI");
+		mission.getFileClasses().add("OPER");
+		mission.setProductFileTemplate("test_file_temp");
+		mission = RepositoryService.getMissionRepository().save(mission);
+
+		Spacecraft spacecraft = new Spacecraft();
+		spacecraft.setCode(TEST_SC_CODE);
+		spacecraft.setMission(mission);
+		Payload payload = new Payload();
+		payload.setName(TEST_PAYLOAD);
+		spacecraft.getPayloads().add(payload);
+		spacecraft = RepositoryService.getSpacecraftRepository().save(spacecraft);
+
+		mission.getSpacecrafts().add(spacecraft);
+		RepositoryService.getMissionRepository().save(mission);
+
+		return spacecraft;
+	}
+
+	/**
+	 * Create a downlink with an orbital pass referencing the given ground station
+	 *
+	 * @param groundStation the ground station to reference
+	 * @return the newly created downlink
+	 */
+	private Downlink createTestDownlinkWithPass(GroundStation groundStation) {
+		Downlink downlink = new Downlink();
+		downlink.setSpacecraft(createTestSpacecraft());
+		downlink.setDownlinkId("dl-2026-001");
+		downlink.setIsReceived(false);
+
+		OrbitalPass pass = new OrbitalPass();
+		pass.setGroundStation(groundStation);
+		pass.setAcquisitionStartTime(TEST_START_TIME);
+		pass.setAcquisitionStopTime(TEST_START_TIME.plusSeconds(600));
+		downlink.getPasses().add(pass);
+
+		return RepositoryService.getDownlinkRepository().save(downlink);
 	}
 
 	// ------------------------------------------------------------------
@@ -181,11 +272,56 @@ class GroundstationControllerTest {
 			ResponseEntity<List<RestGroundStation>> response =
 					gsci.getGroundStations(TEST_GS_ID_INVALID, TEST_GS_NAME, RECORD_FROM, RECORD_TO, ORDER_BY);
 
-			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
-			assertTrue(response.hasBody(), "Response body missing");
-			assertEquals(1, response.getBody().size(), "Unexpected number of datatakes returned");
+			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetGroundStationTests.getReturnsNotFoundOnEntityNotFoundException");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#getGroundStations(java.lang.String, java.lang.String, java.lang.Long, java.lang.Long, java.lang.String[])}.
+		 */
+		@Test
+		@DisplayName("get returns 200 OK for station names matching a wildcard pattern")
+		final void getReturnsMatchesForWildcardName() {
+			createTestGroundStation();
+
+			ResponseEntity<List<RestGroundStation>> response = gsci.getGroundStations(null, "Ground*No.*", null, null, null);
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+			assertEquals(1, response.getBody().size(), "Unexpected number of ground stations returned");
+
+			// SQL wildcards are matched literally
+			response = gsci.getGroundStations(null, "Ground%*", null, null, null);
+
+			assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode(), "Unexpected HTTP status code for literal '%'");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetGroundStationTests.getReturnsMatchesForWildcardName");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#getGroundStations(java.lang.String, java.lang.String, java.lang.Long, java.lang.Long, java.lang.String[])}.
+		 */
+		@Test
+		@DisplayName("get returns 400 BAD_REQUEST on invalid sort criteria")
+		final void getReturnsBadRequestOnInvalidSortCriterion() {
+			createTestGroundStation();
+
+			// unknown attribute, invalid sort direction, too many tokens, attempted SQL injection
+			String[][] invalidOrderBys = { { "unknownAttribute" }, { "id SIDEWAYS" }, { "id ASC extra" },
+					{ "id; DROP TABLE ground_station" } };
+
+			for (String[] invalidOrderBy: invalidOrderBys) {
+				ResponseEntity<List<RestGroundStation>> response =
+						gsci.getGroundStations(TEST_GS_ID, TEST_GS_NAME, RECORD_FROM, RECORD_TO, invalidOrderBy);
+
+				assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code for " + invalidOrderBy[0]);
+				assertFalse(response.hasBody(), "Unexpected body returned");
+			}
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetGroundStationTests.getReturnsBadRequestOnInvalidSortCriterion");
 		}
 
 	}
@@ -229,11 +365,30 @@ class GroundstationControllerTest {
 			
 			ResponseEntity<RestGroundStation> response = gsci.createGroundStation(restGroundStation);
 			
-			assertEquals(HttpStatus.CREATED, response.getStatusCode(),  "Unexpected HTTP status code");
-			assertTrue(response.hasBody(), "Response body missing");
-			assertEquals(TEST_GS_ID, response.getBody().getStationId(), "Ground station ID mismatch");
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateGroundStationTests.createReturnsBadRequestOnInvalidInput");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#createGroundStation(de.dlr.proseo.dtmgr.rest.model.RestGroundStation)}.
+		 */
+		@Test
+		@DisplayName("create returns 400 BAD_REQUEST on duplicate station ID")
+		final void createReturnsBadRequestOnDuplicateStationId() {
+			createTestGroundStation();
+
+			RestGroundStation restGroundStation = new RestGroundStation();
+			restGroundStation.setStationId(TEST_GS_ID);
+			restGroundStation.setStationName("Another ground station");
+
+			ResponseEntity<RestGroundStation> response = gsci.createGroundStation(restGroundStation);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateGroundStationTests.createReturnsBadRequestOnDuplicateStationId");
 		}
 
 	}
@@ -321,6 +476,20 @@ class GroundstationControllerTest {
 			logger.log(GeneralMessage.UNIT_TEST_OK, "GetDatatakeByIddTests.byidReturnsNotFoundOnInvalidId");
 		}
 
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#getGroundStationById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("getById returns 400 BAD_REQUEST on missing database ID")
+		final void byidReturnsBadRequestOnMissingId() {
+			ResponseEntity<RestGroundStation> response = gsci.getGroundStationById(null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "GetGroundStationByIdTests.byidReturnsBadRequestOnMissingId");
+		}
+
 	}
 		
 	// ------------------------------------------------------------------
@@ -360,6 +529,39 @@ class GroundstationControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteGroundStationByIdTests.deleteReturnsNotFoundOnInvalidInput");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#deleteGroundStationById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("delete returns 400 BAD_REQUEST on missing database ID")
+		final void deleteReturnsBadRequestOnMissingId() {
+			ResponseEntity<?> response = gsci.deleteGroundStationById(null);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteGroundStationByIdTests.deleteReturnsBadRequestOnMissingId");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#deleteGroundStationById(java.lang.Long)}.
+		 */
+		@Test
+		@DisplayName("delete returns 400 BAD_REQUEST if the ground station is referenced by a downlink")
+		final void deleteReturnsBadRequestOnReferencedGroundStation() {
+			GroundStation groundStation = createTestGroundStation();
+			createTestDownlinkWithPass(groundStation);
+
+			ResponseEntity<?> response = gsci.deleteGroundStationById(groundStation.getId());
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),  "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+			assertTrue(RepositoryService.getGroundStationRepository().findById(groundStation.getId()).isPresent(),
+					"Referenced ground station deleted");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "DeleteGroundStationByIdTests.deleteReturnsBadRequestOnReferencedGroundStation");
 		}
 
 	}
@@ -466,6 +668,56 @@ class GroundstationControllerTest {
 			assertFalse(response.hasBody(), "Unexpected body returned");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyGroundStationTests.modifyReturnsNotFoundOnInvalidInput");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#modifyGroundStation(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestGroundStation)}.
+		 */
+		@Test
+		@DisplayName("modify returns 409 CONFLICT on concurrent modification")
+		final void modifyReturnsConflictOnVersionMismatch() {
+			GroundStation groundStation = createTestGroundStation();
+
+			ResponseEntity<RestGroundStation> response = gsci.getGroundStationById(groundStation.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestGroundStation restGroundStation = response.getBody();
+			restGroundStation.setStationName("something");
+			restGroundStation.setVersion(restGroundStation.getVersion() + 1);
+
+			response = gsci.modifyGroundStation(restGroundStation.getId(), restGroundStation);
+
+			assertEquals(HttpStatus.CONFLICT, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyGroundStationTests.modifyReturnsConflictOnVersionMismatch");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.GroundstationControllerImpl#modifyGroundStation(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestGroundStation)}.
+		 */
+		@Test
+		@DisplayName("modify returns 400 BAD_REQUEST on duplicate station ID")
+		final void modifyReturnsBadRequestOnDuplicateStationId() {
+			GroundStation groundStation = createTestGroundStation();
+			createTestGroundStation(TEST_GS_ID_INVALID, "Ground Station No. 2");
+
+			ResponseEntity<RestGroundStation> response = gsci.getGroundStationById(groundStation.getId());
+
+			assertEquals(HttpStatus.OK, response.getStatusCode(), "Unexpected HTTP status code");
+			assertTrue(response.hasBody(), "Response body missing");
+
+			RestGroundStation restGroundStation = response.getBody();
+			restGroundStation.setStationId(TEST_GS_ID_INVALID);
+
+			response = gsci.modifyGroundStation(restGroundStation.getId(), restGroundStation);
+
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyGroundStationTests.modifyReturnsBadRequestOnDuplicateStationId");
 		}
 
 	}
