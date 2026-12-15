@@ -23,7 +23,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(indexes = {
-		@Index(unique = true, columnList = "dt_group_identifier") 
+		@Index(unique = true, columnList = "mission_id, dt_group_identifier")
 })
 public class DatatakeGroup extends PersistentObject {
 

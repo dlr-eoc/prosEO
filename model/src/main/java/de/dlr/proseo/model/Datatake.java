@@ -62,9 +62,9 @@ public class Datatake extends PersistentObject {
 	
 	/** The list of data segments contained making up this datatake, ordered by sequence number */
 	@OneToMany(mappedBy = "datatake")
-	@OrderBy("sequence_number")
+	@OrderBy("segmentNumber")
 	private Set<DataSegment> dataSegments = 
-		new TreeSet<>((ds1, ds2) -> { return ds1.getSegmentNumber().compareTo(ds2.getSegmentNumber()); });;
+		new TreeSet<>((ds1, ds2) -> { return ds1.getSegmentNumber().compareTo(ds2.getSegmentNumber()); });
 	
 	/** Instrument sensor mode (abbreviated; one of the values defined in the associated Payload object) */
 	private String instrumentMode;
@@ -265,6 +265,15 @@ public class Datatake extends PersistentObject {
 	 * @return true, if all segments of the datatake have been received, false otherwise
 	 */
 	public Boolean getIsComplete() {
+		return isComplete;
+	}
+
+	/**
+	 * Tests whether the datatake reception is complete
+	 * 
+	 * @return true, if all segments of the datatake have been received, false otherwise
+	 */
+	public Boolean isComplete() {
 		return isComplete;
 	}
 

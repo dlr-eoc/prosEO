@@ -19,8 +19,8 @@ public class ProseoUtil {
 
 	private static ProseoLogger logger = new ProseoLogger(ProseoUtil.class);
 	/**
-	 * prosEO message format, e. g. "199 proseo-processor-mgr (E2205) Product type
-	 * L2________ invalid for mission NM4T"
+	 * prosEO message format, e. g.
+	 * "199 proseo-processor-mgr (E2205) Product type L2________ invalid for mission NM4T"
 	 */
 	private static final Pattern PROSEO_MESSAGE_TEMPLATE = Pattern.compile("199 +\\S+ +(?<message>\\([IWEF]\\d+\\) .*)");
 	
