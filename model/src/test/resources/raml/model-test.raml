@@ -32,7 +32,12 @@ types:
   RestConfigurationFile: !include ../../../../../model/src/main/resources/raml/types/configurationfile.raml
   RestConfigurationInputFile: !include ../../../../../model/src/main/resources/raml/types/configurationinputfile.raml
   RestConfiguredProcessor: !include ../../../../../model/src/main/resources/raml/types/configuredprocessor.raml
+  RestDataSegment: !include ../../../../../model/src/main/resources/raml/types/datasegment.raml
+  RestDatatake: !include ../../../../../model/src/main/resources/raml/types/datatake.raml
+  RestDatatakeGroup: !include ../../../../../model/src/main/resources/raml/types/datatakegroup.raml
+  RestDownlink: !include ../../../../../model/src/main/resources/raml/types/downlink.raml
   RestDownloadHistory: !include ../../../../../model/src/main/resources/raml/types/downloadhistory.raml
+  RestGroundStation: !include ../../../../../model/src/main/resources/raml/types/groundstation.raml
   RestGroup: !include ../../../../../model/src/main/resources/raml/types/group.raml
   RestInputFilter: !include ../../../../../model/src/main/resources/raml/types/inputfilter.raml
   RestInputReference: !include ../../../../../model/src/main/resources/raml/types/inputreference.raml
@@ -41,6 +46,7 @@ types:
   RestMission: !include ../../../../../model/src/main/resources/raml/types/mission.raml
   RestNotificationEndpoint: !include ../../../../../model/src/main/resources/raml/types/notificationendpoint.raml
   RestOrbit: !include ../../../../../model/src/main/resources/raml/types/orbit.raml
+  RestOrbitalPass: !include ../../../../../model/src/main/resources/raml/types/orbitalpass.raml
   RestOrbitQuery: !include ../../../../../model/src/main/resources/raml/types/orbitquery.raml
   RestOrderTemplate: !include ../../../../../model/src/main/resources/raml/types/ordertemplate.raml
   RestOrder: !include ../../../../../model/src/main/resources/raml/types/order.raml
@@ -269,7 +275,7 @@ resourceTypes:
           type: RestProcessorClass
           example:  !include ../../../../../model/src/main/resources/raml/examples/processorclass.json
 
-  /productarchivess:
+  /productarchives:
     type: standard
     get:
       responses:
@@ -299,7 +305,7 @@ resourceTypes:
           type: RestProduct
           example:  !include ../../../../../model/src/main/resources/raml/examples/product.json
 
-  /productclasss:
+  /productclasses:
     type: standard
     get:
       responses:
@@ -328,6 +334,81 @@ resourceTypes:
         application/json:
           type: RestProductFile
           example:  !include ../../../../../model/src/main/resources/raml/examples/productfile.json
+
+  /datatakes:
+    type: standard
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              type: RestDatatake[]
+              example:  !include ../../../../../model/src/main/resources/raml/examples/datatake-list.json
+    put:
+      body:
+        application/json:
+          type: RestDatatake
+          example:  !include ../../../../../model/src/main/resources/raml/examples/datatake.json
+
+  /datasegments:
+    type: standard
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              type: RestDataSegment[]
+              example:  !include ../../../../../model/src/main/resources/raml/examples/datasegment-list.json
+    put:
+      body:
+        application/json:
+          type: RestDataSegment
+          example:  !include ../../../../../model/src/main/resources/raml/examples/datasegment.json
+
+  /datatakegroups:
+    type: standard
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              type: RestDatatakeGroup[]
+              example:  !include ../../../../../model/src/main/resources/raml/examples/datatakegroup-list.json
+    put:
+      body:
+        application/json:
+          type: RestDatatakeGroup
+          example:  !include ../../../../../model/src/main/resources/raml/examples/datatakegroup.json
+
+  /groundstations:
+    type: standard
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              type: RestGroundStation[]
+              example:  !include ../../../../../model/src/main/resources/raml/examples/groundstation-list.json
+    put:
+      body:
+        application/json:
+          type: RestGroundStation
+          example:  !include ../../../../../model/src/main/resources/raml/examples/groundstation.json
+
+  /downlinks:
+    type: standard
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              type: RestDownlink[]
+              example:  !include ../../../../../model/src/main/resources/raml/examples/downlink-list.json
+    put:
+      body:
+        application/json:
+          type: RestDownlink
+          example:  !include ../../../../../model/src/main/resources/raml/examples/downlink.json
 
   /users:
     type: standard

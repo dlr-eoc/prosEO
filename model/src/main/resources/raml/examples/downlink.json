@@ -7,6 +7,8 @@
     "passes": [
         {
             "groundStation": {
+                "id": 17,
+                "version": 1,
                 "stationId": "INU",
                 "stationName": "Inuvik DLR"
             },
@@ -28,6 +30,8 @@
             "segmentNumber": 1,
             "groundStations": [
                 {
+                    "id": 17,
+                    "version": 1,
                     "stationId": "INU",
                     "stationName": "Inuvik DLR"
                 }
@@ -48,6 +52,8 @@
             "segmentNumber": 1,
             "groundStations": [
                 {
+                    "id": 17,
+                    "version": 1,
                     "stationId": "INU",
                     "stationName": "Inuvik DLR"
                 }

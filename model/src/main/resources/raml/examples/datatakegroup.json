@@ -48,7 +48,9 @@
                     "sensingStartTime": "2026-11-04T09:44:33.984000",
                     "segmentDuration": 10000
                 }
-        	]
+        	],
+            "instrumentSwath": "WS",
+            "polarization": "HH"
         },
         {
             "id": 334,
