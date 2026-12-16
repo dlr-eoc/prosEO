@@ -4,10 +4,13 @@ Example: Setting up a Single-Node Processing Facility
 Assuming there is a MacOS, Windows or Linux machine available with sufficient RAM and disk capacity,
 a single-node setup can be achieved for both the prosEO Control Instance and the prosEO Processing Facility.
 
+Docker Desktop can be used on all operating systems (steps 1a and 7a). If it needs to be avoided due to licensing
+issues, steps 1b and 7b are alternatively available.
+
 Note that for the following to work the target machine must have unrestricted access to resources on the Internet.
 
 
-## Step 1a: Docker Desktop
+## Step 1a: Using Docker Desktop
 
 Download Docker Desktop from <https://www.docker.com/products/docker-desktop>.
 
@@ -69,7 +72,7 @@ Deploy and run Headlamp (applying the Headlamp default configuration, for more o
 - Access the Headlamp dashboard at <http://localhost:8002/> using the token retrieved above.
 
 
-## Step 1b: Docker and Minikube
+## Step 1b: Avoiding Docker Desktop, using Docker and Minikube
 
 This section describes how to set up Docker and Minikube on a Linux machine to run prosEO as a single-node installation. Unlike the Docker Desktop approach described in Step 1a, this setup uses Docker Engine and Minikube with the Docker driver.
 The following instructions are based on Ubuntu Linux. The target machine should have sufficient RAM, CPU capacity and disk space, as well as unrestricted access to Internet resources.
