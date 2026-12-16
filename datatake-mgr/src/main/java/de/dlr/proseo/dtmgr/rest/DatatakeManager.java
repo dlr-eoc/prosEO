@@ -31,6 +31,7 @@ import de.dlr.proseo.model.DatatakeGroup;
 import de.dlr.proseo.model.Downlink;
 import de.dlr.proseo.model.GroundStation;
 import de.dlr.proseo.model.Orbit;
+import de.dlr.proseo.model.RadarDatatake;
 import de.dlr.proseo.model.Spacecraft;
 import de.dlr.proseo.model.dao.DatatakeRepository;
 import de.dlr.proseo.dtmgr.rest.model.DatatakeUtil;
@@ -501,6 +502,12 @@ public class DatatakeManager {
 			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DATATAKE_IDENTIFICATION_CHANGED, id,
 					modelDatatake.getSpacecraft().getCode(), modelDatatake.getPayload().getName(), modelDatatake.getDatatakeId()));
 		}
+		
+		// Object class must not be changed
+		if (!changedDatatake.getClass().equals(modelDatatake.getClass())) {
+			throw new IllegalArgumentException(logger.log(DatatakeMgrMessage.DATATAKE_CLASS_CHANGED,
+					modelDatatake.getDatatakeId(), modelDatatake.getClass().getName(), changedDatatake.getClass().getName()));
+		}
 
 		// Object references
 		Orbit orbit = helper.findOrbit(restDatatake.getMissionCode(), restDatatake.getSpacecraftCode(), restDatatake.getOrbitNumber());
@@ -548,6 +555,19 @@ public class DatatakeManager {
 		// Data segments
 		if (modifyDataSegments(modelDatatake, changedDatatake, restDatatake)) {
 			datatakeChanged = true;
+		}
+		
+		// Check attributes for RadarDatatake
+		if (modelDatatake instanceof RadarDatatake) {
+			RadarDatatake radarDatatake = (RadarDatatake) modelDatatake;
+			if (!Objects.equals(radarDatatake.getInstrumentSwath(), restDatatake.getInstrumentSwath())) {
+				datatakeChanged = true;
+				radarDatatake.setInstrumentSwath(restDatatake.getInstrumentSwath());
+			}
+			if (!Objects.equals(radarDatatake.getInstrumentSwath(), restDatatake.getInstrumentSwath())) {
+				datatakeChanged = true;
+				radarDatatake.setInstrumentSwath(restDatatake.getInstrumentSwath());
+			}
 		}
 
 		// Save datatake only if anything was actually changed

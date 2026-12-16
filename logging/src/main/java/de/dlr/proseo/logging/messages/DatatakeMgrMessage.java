@@ -108,7 +108,8 @@ public enum DatatakeMgrMessage implements ProseoMessage {
 	GROUND_STATION_CREATED				(3292, Level.INFO, false, "Ground station {0} created (database ID {1})", ""),
 	GROUND_STATION_MODIFIED				(3293, Level.INFO, false, "Ground station with database ID {0} modified", ""),
 	GROUND_STATION_NOT_MODIFIED			(3294, Level.INFO, false, "Ground station with database ID {0} not modified (no changes)", ""),
-	GROUND_STATION_DELETED				(3295, Level.INFO, false, "Ground station with database ID {0} deleted", "")
+	GROUND_STATION_DELETED				(3295, Level.INFO, false, "Ground station with database ID {0} deleted", ""),
+	DATATAKE_CLASS_CHANGED				(3295, Level.INFO, false, "Illegal datatake class change from {1} to {2} for datatake {0}", "")
 
 	;
 
