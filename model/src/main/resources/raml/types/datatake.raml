@@ -56,3 +56,11 @@
       dataSegments:
         type: RestDataSegment[]
         description: The list of data segments contained making up this datatake; on output ordered by sequence number
+      # Fields for RadarDatatake
+      instrumentSwath?:
+        type: string
+        description: Instrument swath width (abbreviated; radar datatakes only)
+      polarization?:
+        type: string
+        description: Datatake polarization (abbreviation as used for the specific spacecraft; radar datatakes only)
+        

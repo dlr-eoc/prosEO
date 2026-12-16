@@ -22,6 +22,7 @@ import de.dlr.proseo.model.Datatake;
 import de.dlr.proseo.model.Mission;
 import de.dlr.proseo.model.Parameter;
 import de.dlr.proseo.model.Payload;
+import de.dlr.proseo.model.RadarDatatake;
 import de.dlr.proseo.model.Spacecraft;
 import de.dlr.proseo.model.enums.ParameterType;
 import de.dlr.proseo.model.util.OrbitTimeFormatter;
@@ -36,6 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class DatatakeUtilTest {
 
+	private static final String TEST_SWATH = "WS";
 	private static final long TEST_SEGMENT_DBID = 4712L;
 	private static final long TEST_DATATAKE_DBID = 4711L;
 	private static final String TEST_MISSIONCODE = "xyz567";
@@ -173,6 +175,7 @@ class DatatakeUtilTest {
 		restDatatake.setDatatakeDuration(TEST_DURATION.toMillis());
 		restDatatake.setIsComplete(false);
 		restDatatake.getParameters().add(new RestParameter(TEST_PARAM_KEY, ParameterType.STRING.toString(), TEST_PARAM_VALUE));
+		restDatatake.setInstrumentSwath(TEST_SWATH);
 		
 		RestDataSegment restDataSegment = new RestDataSegment();
 		restDataSegment.setId(TEST_SEGMENT_DBID);
@@ -192,6 +195,7 @@ class DatatakeUtilTest {
 
 		Datatake datatake = DatatakeUtil.toModelDatatake(restDatatake);
 		assertNotNull(datatake, "toModelDatatake returns null");
+		assertTrue(datatake instanceof RadarDatatake, "Radar datatake not recognized");
 		
 		assertEquals(TEST_DATATAKE_DBID, datatake.getId(), "DBID mismatch");
 		assertEquals(1L, datatake.getVersion(), "Version mismatch");
@@ -200,6 +204,7 @@ class DatatakeUtilTest {
 		assertEquals(TEST_DATATAKE_ID, datatake.getDatatakeId(), "Datatake ID mismatch");
 		assertEquals(TEST_START_TIME, datatake.getSensingStartTime(), "Start time mismatch");
 		assertEquals(TEST_DURATION, datatake.getDatatakeDuration(), "Duration mismatch");
+		assertEquals(TEST_SWATH, ((RadarDatatake) datatake).getInstrumentSwath(), "Instrument swath mismatch");
 		
 		assertNotNull(datatake.getParameters().get(TEST_PARAM_KEY), "Parameter missing");
 		assertEquals(TEST_PARAM_VALUE, datatake.getParameters().get(TEST_PARAM_KEY).getParameterValue(), "Parameter value mismatch");

@@ -16,6 +16,7 @@ import de.dlr.proseo.model.DataSegment;
 import de.dlr.proseo.model.Datatake;
 import de.dlr.proseo.model.GroundStation;
 import de.dlr.proseo.model.Parameter;
+import de.dlr.proseo.model.RadarDatatake;
 import de.dlr.proseo.model.Spacecraft;
 import de.dlr.proseo.model.enums.ParameterType;
 import de.dlr.proseo.model.util.OrbitTimeFormatter;
@@ -85,6 +86,11 @@ public class DatatakeUtil {
 			restDatatake.getDataSegments().add(DataSegmentUtil.toRestDataSegment(modelDataSegment));
 		}
 		
+		if (modelDatatake instanceof RadarDatatake) {
+			restDatatake.setInstrumentSwath(((RadarDatatake) modelDatatake).getInstrumentSwath());
+			restDatatake.setPolarization(((RadarDatatake) modelDatatake).getPolarization());
+		}
+		
 		return restDatatake;
 	}
 
@@ -105,7 +111,10 @@ public class DatatakeUtil {
 		if (null == restDatatake)
 			return null;
 		
-		Datatake modelDatatake = new Datatake();
+		Boolean isRadarDatatake = (null != restDatatake.getInstrumentSwath() && !restDatatake.getInstrumentSwath().isBlank())
+				|| (null != restDatatake.getPolarization() && !restDatatake.getPolarization().isBlank());
+		
+		Datatake modelDatatake = isRadarDatatake ? new RadarDatatake() : new Datatake();
 		
 		if (null != restDatatake.getId() && 0 != restDatatake.getId()) {
 			modelDatatake.setId(restDatatake.getId());
@@ -143,6 +152,11 @@ public class DatatakeUtil {
 			DataSegment modelDataSegment = DataSegmentUtil.toModelDataSegment(restDataSegment);
 			modelDataSegment.setDatatake(modelDatatake);
 			modelDatatake.getDataSegments().add(modelDataSegment);
+		}
+		
+		if (isRadarDatatake) {
+			((RadarDatatake) modelDatatake).setInstrumentSwath(restDatatake.getInstrumentSwath());
+			((RadarDatatake) modelDatatake).setPolarization(restDatatake.getPolarization());
 		}
 		
 		return modelDatatake;
