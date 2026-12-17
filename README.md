@@ -73,7 +73,7 @@ To build prosEO from source code, the following prerequisites must be met:
 - Install Node.js including `npm` (installation packages can be found on (https://nodejs.org)).
 - Install the `raml2html` helper ((https://github.com/raml2html/raml2html)):
   ```
-  npm i -g raml2html
+  npm install -g raml2html
   ```
   
 To test your development environment, change into the prosEO project directory (the directory, where this README file
