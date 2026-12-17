@@ -38,7 +38,7 @@ To build prosEO from source code, the following prerequisites must be met:
   *NOTE for macOS:* In recent versions of macOS port 5000 may be occupied by the `ControlCenter` app. If this is the case,
   turn off AirPlay integration in `System Settings -> General -> AirDrop & Integration -> AirPlay receiver`.
   
-- Add the following to your Maven settings file (usually at `$HOME/.m2/settings.xml`):
+- Add the following to your Maven settings file (usually at `$HOME/.m2/settings.xml`). A National Vulnerability Database API key is needed for this step. Request one under https://nvd.nist.gov/developers/request-an-api-key
   ```
   <settings>
     <profiles>
@@ -51,6 +51,8 @@ To build prosEO from source code, the following prerequisites must be met:
           <docker.registry>localhost:5000</docker.registry>
           <!-- Uncomment the following entry to create native images on Mac -->
           <!-- <project.build.platform>linux/arm64</project.build.platform> -->
+          <!-- Get a free NVD API Key for security scans. Request one here https://nvd.nist.gov/developers/request-an-api-key -->
+		<nvdApiKey>xxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx</nvdApiKey>
         </properties>
       </profile>
     </profiles>
