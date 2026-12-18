@@ -1,7 +1,17 @@
 #!/bin/bash
+#title          :deploy-single-node-proseo-linux
+#description    :This scripts configures and deploys proseo on a single VM
+#author         :
+#created at     :18-12-2026
+#updated at     :
+#version        :0.1.0
+#usage          :bash deploy-single-node-proseo-linux
+#               :./deploy-single-node-proseo-linux
+#dependencies   :docker, minikube, java, nodejs, npm, raml2html, proseo source
+#               :code
+#==============================================================================
+
 set -ex
-
-
 
 # -------------------------
 # Check parameters
@@ -18,22 +28,16 @@ if [ "x$PROSEO_STORAGE_PATH" = "x" ] || [ "x$PROSEO_ROOT_PATH" = "x" ] || [ "x$P
     exit 1
 fi
 
-docker compose -p proseo down
-minikube stop
-docker container rm -f registry
-docker container rm -f minikube
-docker volume rm minikube
-docker system prune --all --volumes --force
-minikube delete --all --purge
 
-sudo systemctl stop docker.service
-sudo systemctl stop docker.socket
+sudo apt update && sudo apt upgrade -y
 
-sudo rm -rf ${PROSEO_STORAGE_PATH}/
+# check version
+minikube version
 
-mkdir -p ${PROSEO_STORAGE_PATH}/{docker-storage,proseo-data,proseo-shared-storage,registry-bind-mount}
+# check version
+kubectl version --client
 
-chmod 757 -R ${PROSEO_STORAGE_PATH}/proseo-shared-storage/
+mkdir -p ${PROSEO_STORAGE_PATH}/{proseo-data,proseo-shared-storage}
 
 sudo rm -rf /etc/docker/daemon.json
 # Define output path
@@ -42,8 +46,7 @@ CONFIG_FILE="/etc/docker/daemon.json"
 JSON_CONTENT="{
     \"insecure-registries\": [
     \"localhost:5000\"
-    ],
-    \"data-root\":\"${PROSEO_STORAGE_PATH}/docker-storage\"
+    ]
 }"
 # Ensure the Docker config directory exists
 sudo mkdir -p "$(dirname "$CONFIG_FILE")"
@@ -52,37 +55,32 @@ echo "$JSON_CONTENT" | sudo tee "$CONFIG_FILE" > /dev/null
 echo "Docker daemon.json has been created at $CONFIG_FILE"
 
 
-sudo systemctl start docker.socket
+sudo systemctl stop docker.service
 sudo systemctl start docker.service
-sudo systemctl status docker.socket
 sudo systemctl --no-pager status docker.service
 
-docker run -d -p 5000:5000 --restart always -e STORAGE_DELETE_ENABLED=true -v ${PROSEO_STORAGE_PATH}/registry-bind-mount:/var/lib/registry --name registry registry:3
+docker container run -d -p 5000:5000 --restart always -e STORAGE_DELETE_ENABLED=true --name registry registry:3.1.4
 
 
-# minikube start --cpus 6 --memory 32GB --driver docker --mount=true  --mount-string="${PROSEO_STORAGE_PATH}/proseo-shared-storage:/minikube-host"  --insecure-registry="host.minikube.internal:5000"
-minikube start --cpus 6 --memory 32GB --apiserver-ips=192.168.49.2,10.104.105.207  --apiserver-names=proseo-dev1.eoc.dlr.de,kubernetes --driver docker --mount=true  --mount-string="${PROSEO_STORAGE_PATH}/proseo-shared-storage:/minikube-host"  --insecure-registry="host.minikube.internal:5000"
+minikube start --cpus 2 --memory 2GB --driver docker --mount=true  --mount-string="${PROSEO_STORAGE_PATH}/proseo-shared-storage:/minikube-host"  --insecure-registry="host.minikube.internal:5000"
 
 sleep 20
-minikube cp ca.crt /etc/docker/certs.d/proseo-registry.eoc.dlr.de/ca.crt
-minikube ssh "sudo systemctl restart docker"
-
-sleep 10
-
-kubectl create secret generic proseo-regcred --from-file=.dockerconfigjson=${HOME}/.docker/config-proseo.json --type=kubernetes.io/dockerconfigjson
 
 sudo sed -i '/host.minikube.internal/d' /etc/hosts
 MINI_IP=$(minikube ip)
 echo "${MINI_IP}    host.minikube.internal" | sudo tee -a /etc/hosts
-# echo "10.104.105.207    host.minikube.internal" | sudo tee -a /etc/hosts
 
 
 cd ${PROSEO_ROOT_PATH}
-# time mvn clean install -Dmaven.test.skip=true
-time mvn clean install -Dmaven.test.skip=true -Pskip-dependency-check
+time mvn clean install -Dmaven.test.skip=true
+# time mvn clean install -Dmaven.test.skip=true -Pskip-dependency-check
 
 
 cd ${PROSEO_ROOT_PATH}/deploy-single-node/proseo-images
+
+VERSION=$(echo "$PROSEO_VERSION" | cut -d'-' -f1)
+sed -i "s/^VERSION=.*/VERSION=${VERSION}/" .env
+cat .env
 
 export $(cat .env | xargs)
 
@@ -92,15 +90,7 @@ cp ${HOME}/.kube/config ${PROSEO_ROOT_PATH}/deploy-single-node/proseo-images/pro
 
 ./build-components-linux.sh
 
-# export REGISTRY_URL=localhost:5000
-
-# for component in proseo-* ; do   cd $component ;   COMPONENT_NAME=$(cat Dockerfile | grep FROM | awk '{gsub("localhost:5000/",""); split($0,a," "); print a[2]}') ;   TAGGED_NAME=${REGISTRY_URL}/${COMPONENT_NAME}-proseo;   docker build -t ${TAGGED_NAME} .;   docker push ${TAGGED_NAME};   cd -; done
-
 cd ${PROSEO_ROOT_PATH}/deploy-single-node/proseo-images/
-
-VERSION=$(echo "$PROSEO_VERSION" | cut -d'-' -f1)
-sed -i "s/^VERSION=.*/VERSION=${VERSION}/" .env
-cat .env
 
 docker compose -f docker-compose-linux.yml -p proseo up -d
 
@@ -112,12 +102,15 @@ docker network connect minikube proseo-proseo-prodplanner-1
 
 
 
-docker container exec proseo-proseo-db-1 psql -U postgres -d proseo -f /proseo/create_view_product_processing_facilities.sql
+docker container exec proseo-proseo-db-1 psql -U postgres -d proseo -f /proseo/create_product_indices.sql
 
 docker container exec proseo-proseo-db-1 psql -U postgres -d proseo -f /proseo/populate_mon_service_state.sql
 
+docker container exec proseo-proseo-db-1 sed -i -e 's/max_connections = 100/max_connections = 200/' /var/lib/postgresql/data/postgresql.conf
 
-# kubectl apply -f /users/cort_ni/prosEO/deploy/hands/kubernetes/planner-account.yaml
+docker container restart proseo-proseo-db-1
+
+
 kubectl apply -f ${PROSEO_ROOT_PATH}/deploy-single-node/kubernetes/planner-account-single-node-linux.yaml
 
 cd ${PROSEO_ROOT_PATH}/samples/testdata/
@@ -139,7 +132,6 @@ cd ${PROSEO_ROOT_PATH}/deploy-single-node/kubernetes
 
 
 sed -i 's|localhost|host.minikube.internal|g' storage-mgr-local.yaml
-# sed -i 's|mountPath: "/mnt|mountPath: "/proseo/transfer|g' storage-mgr-local.yaml
 
 ./create-k8s-resources-linux.sh ${PROSEO_VERSION} ${PROSEO_STORAGE_PATH}/proseo-shared-storage
 
@@ -157,9 +149,8 @@ sed -i '48s/^/# /' ./create_data_local-linux.sh
 sed -i '142s/^/# /' ./create_data_local-linux.sh
 sed -i '150,151s/^/# /' ./create_data_local-linux.sh
 # sed -i 's|INGEST_MOUNT_POINT=/mnt|INGEST_MOUNT_POINT=/proseo/transfer|g' ./create_data_local-linux.sh
-sed -i 's|processingEngineUrl": "http://host.docker.internal:8001/|processingEngineUrl": "https://minikube:8443/|g' ./create_data_local-linux.sh
-sed -i 's|http://host.docker.internal:8001/api/v1/namespaces/default/services/storage-mgr-service:service/proxy/proseo/storage-mgr/v1|http://minikube:30001/proseo/storage-mgr/v0.1|g' ./create_data_local-linux.sh
-sed -i 's|http://localhost:8001/api/v1/namespaces/default/services/storage-mgr-service:service/proxy/proseo/storage-mgr/v1|http://minikube:30001/proseo/storage-mgr/v0.1|g' ./create_data_local-linux.sh
+sed -i 's|processingEngineUrl": "https://kubernetes.docker.internal:6443|processingEngineUrl": "https://minikube:8443/|g' ./create_data_local-linux.sh
+sed -i 's|storageManagerUrl": "http://kubernetes.docker.internal:8080/proseo/storage-mgr/v1|storageManagerUrl": "http://minikube:8080/proseo/storage-mgr/v1|g' ./create_data_local-linux.sh
 
 
 
@@ -178,8 +169,5 @@ chmod 600 proseo.cred
 cat cli_data_script.txt
 
 sleep 60
-# java -jar ${PROSEO_ROOT_PATH}/ui/cli/target/proseo-ui-cli.jar  -iproseo.cred -mPTM
 java -jar ${PROSEO_ROOT_PATH}/ui/cli/target/proseo-ui-cli.jar  -iproseo.cred -mPTM < cli_data_script.txt
-
-sleep 10
 
