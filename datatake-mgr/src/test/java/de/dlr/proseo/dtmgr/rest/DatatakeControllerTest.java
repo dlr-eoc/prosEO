@@ -74,6 +74,8 @@ class DatatakeControllerTest {
 	private static final Duration TEST_DURATION = Duration.ofSeconds(10);
 	private static final String TEST_PARAM_KEY = "key1";
 	private static final String TEST_PARAM_VALUE = "value1";
+	private static final String TEST_SWATH = "WS";
+
 
 	// Test query parameters
 	private static final String START_TIME_FROM = "2026-01-01T00:00:00";
@@ -370,6 +372,7 @@ class DatatakeControllerTest {
 			restDatatake.setDatatakeDuration(TEST_DURATION.toMillis());
 			restDatatake.setIsComplete(false);
 			restDatatake.getParameters().add(new RestParameter(TEST_PARAM_KEY, ParameterType.STRING.toString(), TEST_PARAM_VALUE));
+			restDatatake.setInstrumentSwath(TEST_SWATH);
 			
 			RestDataSegment restDataSegment = new RestDataSegment();
 			restDataSegment.setMissionCode(testMissionData[0]);
@@ -387,6 +390,7 @@ class DatatakeControllerTest {
 			assertEquals(HttpStatus.CREATED, response.getStatusCode(),  "Unexpected HTTP status code");
 			assertTrue(response.hasBody(), "Response body missing");
 			assertEquals(TEST_DATATAKE_ID, response.getBody().getDatatakeId(), "Datatake ID mismatch");
+			assertEquals(TEST_SWATH, response.getBody().getInstrumentSwath(), "Instrument swath mismatch");
 
 			logger.log(GeneralMessage.UNIT_TEST_OK, "CreateDatatakeTests.testCreateDatatake");
 		}
@@ -677,6 +681,28 @@ class DatatakeControllerTest {
 			assertEquals(TEST_DURATION.dividedBy(2).toMillis(), responseSegment.getSegmentDuration(), "Segment duration mismatch");
 			
 			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeTests.testModifyDatatake");
+		}
+
+		/**
+		 * Test method for {@link de.dlr.proseo.dtmgr.rest.DatatakeControllerImpl#modifyDatatake(java.lang.Long, de.dlr.proseo.dtmgr.rest.model.RestDatatake)}.
+		 */
+		@Test
+		@DisplayName("modify returns 400 BAD REQUEST when converting a general datatake to a radar datatake")
+		final void modifyReturnsBadRequestOnDatatakeTypeModification() {
+			long datatakeDbid = createTestDatatake(testMissionData[0]);
+			
+			RestDatatake restDatatake = DatatakeUtil.toRestDatatake(
+					RepositoryService.getDatatakeRepository().findById(datatakeDbid).get());
+			
+			// Convert datatake to radar datatake by setting instrument swath
+			restDatatake.setInstrumentSwath(TEST_SWATH);			
+			
+			ResponseEntity<RestDatatake> response = dci.modifyDatatake(datatakeDbid, restDatatake);
+			
+			assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), "Unexpected HTTP status code");
+			assertFalse(response.hasBody(), "Unexpected body returned");
+			
+			logger.log(GeneralMessage.UNIT_TEST_OK, "ModifyDatatakeTests.modifyReturnsBadRequestOnDatatakeTypeModification");
 		}
 
 		/**
