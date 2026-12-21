@@ -69,7 +69,18 @@ public class ServiceConfiguration {
 	/** The prosEO instance environment color for environment setting (background color of left-top and footer) */
 	@Value("${proseo.instance.environmentColor}")
 	private String instanceEnvironmentColor = "gray";
+
+	/** The URL of the prosEO Order Manager */
+	@Value("${proseo.dtmgr.url}")	
+	private String datatakeManagerUrl;
 	
+	/**
+	 * @return the datatakeManagerUrl
+	 */
+	public String getDatatakeManagerUrl() {
+		return datatakeManagerUrl;
+	}
+
 	/**
 	 * @return the instanceId
 	 */

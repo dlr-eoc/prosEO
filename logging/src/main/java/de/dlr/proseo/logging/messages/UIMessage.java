@@ -317,6 +317,13 @@ public enum UIMessage implements ProseoMessage {
 	ORDERTEMPLATE_UPDATED					(6301, Level.INFO, true, "Order template with name {0} updated (new version {1})", ""),
 	ORDERTEMPLATE_DELETED					(6302, Level.INFO, true, "Order template with name {0} deleted", ""),
 	USERNAME_MISSING						(6303, Level.ERROR, false, "No user name to show the greoups is given", ""),
+	INVALID_OBSERVATION_DURATION			(6304, Level.ERROR, false, "Observation duration {0} not numeric", ""),
+	NO_DATATAKES_FOUND				 		(6305, Level.ERROR, false, "No datatakes found for given search criteria", ""),
+	DATATAKE_NOT_FOUND						(6306, Level.ERROR, false, "Datatake with name {0} not found", ""),
+	DATATAKE_DATA_INVALID					(6307, Level.ERROR, false, "Datatake data invalid (cause: {0})", ""),
+	DATATAKE_UPDATED						(6308, Level.INFO, true, "Datatake with name {0} updated (new version {1})", ""),
+	DATATAKE_DELETED						(6309, Level.INFO, true, "Datatake with name {0} deleted", ""),
+	DATATAKE_CREATED						(6310, Level.INFO, true, "Datatake with name {0} created (database ID {1})", ""),
 
 	;
 

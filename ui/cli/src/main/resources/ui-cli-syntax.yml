@@ -2021,5 +2021,80 @@ commands:
             - name: archiveCode
               type: string
               description: The code of the archive to delete
-          
-          
+
+    - name: datatake
+      description: Commands for managing datatakes
+      right: ROLE_ORDER_READER
+      subcommands:
+        - name: show
+          description: Lists datatakes
+          right: ROLE_ORDER_READER
+          options:
+            - name: format
+              type: string
+              description: The output format (one of { JSON, XML, YAML }; default value YAML [human readable])
+            - name: verbose
+              type: boolean
+              description: If set, give datatake details, otherwise show only datatake identifier, instrument mode, start time and duration
+              shortForm: v
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake name
+        - name: create
+          description: Create a new datatake; if the input is not from a file,
+                       the user will be prompted for mandatory attributes not given on the command line
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the datatake definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake name for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A datake attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: update
+          description: Update a datatake
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the datatake definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+            - name: delete-attributes
+              type: boolean
+              description: Delete non-mandatory attributes not given in the datatake definition file and/or the command parameters
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake name for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A datatake attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: delete
+          description: Delete the named datatake
+          right: ROLE_PRODUCT_INGESTOR
+          parameters:
+            - name: name
+              type: string
+              description: The datatake name
+

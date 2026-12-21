@@ -103,6 +103,8 @@ public class CommandLineInterface implements CommandLineRunner {
 	private TriggerCommandRunner triggerCommandRunner;
 	@Autowired
 	private OrderTemplateCommandRunner orderTemplateCommandRunner;
+	@Autowired
+	private DatatakeCommandRunner datatakeCommandRunner;
 	
 	/** Indicator for interactive mode vs. running from input redirection */
 	public static boolean isInteractiveMode = true;
@@ -283,6 +285,9 @@ public class CommandLineInterface implements CommandLineRunner {
 				break;
 			case OrderTemplateCommandRunner.CMD_ORDERTEMPLATE:
 				orderTemplateCommandRunner.executeCommand(command);
+				break;
+			case DatatakeCommandRunner.CMD_DATATAKE:
+				datatakeCommandRunner.executeCommand(command);
 				break;
 			default:
 				String message = ProseoLogger.format(UIMessage.COMMAND_NOT_IMPLEMENTED, command.getName());
