@@ -2327,7 +2327,7 @@ commands:
               description: The ground station identifier
 
     - name: datasegment
-      description: Commands for managing ground stations
+      description: Commands for managing datasegments of a datatake
       right: ROLE_ORDER_READER
       subcommands:
         - name: add
@@ -2370,8 +2370,8 @@ commands:
           parameters:
             - name: identifier
               type: string
-              optional: false
-              description: The datatake identifier of segment for user reference
+              optional: true
+              description: The datatake identifier of segment for user reference (mandatory if not read from file)
             - name: number
               type: integer
               optional: true

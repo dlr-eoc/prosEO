@@ -381,20 +381,18 @@ public class DataSegmentCommandRunner {
 				return;
 			}
 		}
-		if (1 > updateCommand.getParameters().size()) {
-			// No identifying value given
-			System.err.println(ProseoLogger.format(UIMessage.NO_DATATAKE_IDENTIFIER_GIVEN));
-			return;
-		}
 		String dtIdentifier = "";
+		Long segmentNumber = -1L;
 		/* Check command parameters (overriding values from datasegment file) */
 		for (int i = 0; i < updateCommand.getParameters().size(); ++i) {
 			ParsedParameter param = updateCommand.getParameters().get(i);
 			if (0 == i) {
 				// First parameter is datatake identifier
-				dtIdentifier = param.getValue();
+				if (param.getValue().split("=").length == 1) {
+					dtIdentifier = param.getValue();
+					updatedDataSegment.setDatatakeId(dtIdentifier);
+				}
 			} else if (i == 1) {
-				Long segmentNumber = -1L;
 				try {
 					segmentNumber = Long.parseLong(param.getValue());
 					if (updatedDataSegment.getSegmentNumber() < 0) {
@@ -422,7 +420,17 @@ public class DataSegmentCommandRunner {
 				}
 			}
 		}
-		
+		if (segmentNumber < 0) {
+			segmentNumber = updatedDataSegment.getSegmentNumber();
+		}
+		if (!StringUtils.hasText(dtIdentifier)) {
+			dtIdentifier = updatedDataSegment.getDatatakeId();
+		}
+		if (segmentNumber < 0 || !StringUtils.hasText(dtIdentifier)) {
+			// No identifying value given
+			System.err.println(ProseoLogger.format(UIMessage.NO_DATATAKE_IDENTIFIER_GIVEN));
+			return;
+		}
 		/* Read original datasegment from Datatake Manager service */
 		RestDataSegment restDataSegment = null;
 		RestDatatake restDatatake = retrieveDatatakeByIdentifier(dtIdentifier);

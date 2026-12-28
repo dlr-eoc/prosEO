@@ -348,7 +348,7 @@ public enum UIMessage implements ProseoMessage {
 	DATASEGMENT_UPDATED						(6342, Level.INFO, true, "Data segment with id {0} updated (new version {1})", ""),
 	DATASEGMENT_DELETED						(6333, Level.INFO, true, "Data segment with id {0} deleted", ""),
 	DATASEGMENT_ADDED						(6334, Level.INFO, true, "Data segment added for datatake {0} (segment number {1})", ""),
-	NO_DATATAKE_IDENTIFIER_GIVEN			(6335, Level.ERROR, false, "No datatake name and/or version given", ""),
+	NO_DATATAKE_IDENTIFIER_GIVEN			(6335, Level.ERROR, false, "No datatake name and/or number given", ""),
 	DATASEGMENT_NUMBER_NOT_EQUAL			(6336, Level.ERROR, false, "Segment numbers of paramater and file not equal ({0} != {1})", ""),
 	INVALID_DATASEGMENT_NUMBER					(6337, Level.ERROR, false, "Segment number {0} not numeric", ""),
 
