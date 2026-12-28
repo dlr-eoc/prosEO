@@ -902,7 +902,7 @@ function retrieveJobs() {
                         if (nav != null) {
                             var aPage =  nav.getAttribute('data-page');
                             if (aPage != null && aPage > 0) {
-                            	  currentPage = aPage;
+                            	  currentPage = Number(aPage);
                             }
                             setHTMLParams();
                         }

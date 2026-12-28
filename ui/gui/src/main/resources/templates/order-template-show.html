@@ -464,7 +464,7 @@
           nonSelectedText : ''
       });
       setSelected();
-      currentPage = newPage;
+      currentPage = Number(newPage);
       
       var recordFrom = (currentPage - 1) * pageSize;
       var recordTo = currentPage * pageSize;      

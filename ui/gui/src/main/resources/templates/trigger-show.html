@@ -431,7 +431,7 @@
     
     // Function to fetch objects from the REST controller
     function updateTablePrim(newPage) {
-      currentPage = newPage;
+      currentPage = Number(newPage);
       
       var recordFrom = (currentPage - 1) * pageSize;
       var recordTo = currentPage * pageSize;      
