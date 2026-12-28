@@ -2098,3 +2098,294 @@ commands:
               type: string
               description: The datatake name
 
+    - name: datatakegroup
+      description: Commands for managing datatake groups
+      right: ROLE_ORDER_READER
+      subcommands:
+        - name: show
+          description: Lists datatake groups
+          right: ROLE_ORDER_READER
+          options:
+            - name: format
+              type: string
+              description: The output format (one of { JSON, XML, YAML }; default value YAML [human readable])
+            - name: verbose
+              type: boolean
+              description: If set, give datatake group details, otherwise show only datatake group identifier
+              shortForm: v
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake group name
+        - name: create
+          description: Create a new datatake; if the input is not from a file,
+                       the user will be prompted for mandatory attributes not given on the command line
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the datatake group definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake group name for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A datake attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: update
+          description: Update a datatake
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the datatake group definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+            - name: delete-attributes
+              type: boolean
+              description: Delete non-mandatory attributes not given in the datatake group definition file and/or the command parameters
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake group name for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A datatake group attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: delete
+          description: Delete the named datatake
+          right: ROLE_PRODUCT_INGESTOR
+          parameters:
+            - name: name
+              type: string
+              description: The datatake group name
+
+    - name: downlink
+      description: Commands for managing downlinks
+      right: ROLE_ORDER_READER
+      subcommands:
+        - name: show
+          description: Lists downlinks
+          right: ROLE_ORDER_READER
+          options:
+            - name: format
+              type: string
+              description: The output format (one of { JSON, XML, YAML }; default value YAML [human readable])
+            - name: verbose
+              type: boolean
+              description: If set, give downlink details, otherwise show only downlink identifier, instrument mode, start time and duration
+              shortForm: v
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The downlink name
+        - name: create
+          description: Create a new downlink; if the input is not from a file,
+                       the user will be prompted for mandatory attributes not given on the command line
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the downlink definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The downlink name for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A datake attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: update
+          description: Update a downlink
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the downlink definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+            - name: delete-attributes
+              type: boolean
+              description: Delete non-mandatory attributes not given in the downlink definition file and/or the command parameters
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The downlink name for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A downlink attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: delete
+          description: Delete the named downlink
+          right: ROLE_PRODUCT_INGESTOR
+          parameters:
+            - name: name
+              type: string
+              description: The downlink name
+
+    - name: groundstation
+      description: Commands for managing ground stations
+      right: ROLE_ORDER_READER
+      subcommands:
+        - name: show
+          description: Lists groundstations
+          right: ROLE_ORDER_READER
+          options:
+            - name: format
+              type: string
+              description: The output format (one of { JSON, XML, YAML }; default value YAML [human readable])
+            - name: verbose
+              type: boolean
+              description: If set, give ground station details, otherwise show only ground station identifier, instrument mode, start time and duration
+              shortForm: v
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The ground station identifier
+        - name: create
+          description: Create a new ground station; if the input is not from a file,
+                       the user will be prompted for mandatory attributes not given on the command line
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the ground station definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The ground station identifier for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A datake attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: update
+          description: Update a ground station
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the ground station definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+            - name: delete-attributes
+              type: boolean
+              description: Delete non-mandatory attributes not given in the ground station definition file and/or the command parameters
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The ground station identifier for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A ground station attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: delete
+          description: Delete the named ground station
+          right: ROLE_PRODUCT_INGESTOR
+          parameters:
+            - name: name
+              type: string
+              description: The ground station identifier
+
+    - name: datasegment
+      description: Commands for managing ground stations
+      right: ROLE_ORDER_READER
+      subcommands:
+        - name: add
+          description: Add a new data segment; if the input is not from a file,
+                       the user will be prompted for mandatory attributes not given on the command line
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the data segment definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+          parameters:
+            - name: name
+              type: string
+              optional: true
+              description: The datatake identifier of data segment for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A data segment attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: update
+          description: Update a data segment
+          right: ROLE_PRODUCT_INGESTOR
+          options:
+            - name: file
+              type: string
+              description: Path to file to read the data segment definition from
+              shortForm: f
+            - name: format
+              type: string
+              description: The file format (one of { JSON, XML, YAML }; default value JSON)
+            - name: delete-attributes
+              type: boolean
+              description: Delete non-mandatory attributes not given in the data segment definition file and/or the command parameters
+          parameters:
+            - name: identifier
+              type: string
+              optional: false
+              description: The datatake identifier of segment for user reference
+            - name: number
+              type: integer
+              optional: true
+              description: The data segment number for user reference (mandatory if not read from file)
+            - name: attribute
+              type: string
+              optional: true
+              repeatable: true
+              description: A data segment attribute to update in the form "<attribute name>=<attribute value>",
+                           overrides values given in the order definition file
+        - name: delete
+          description: Delete the named data segment
+          right: ROLE_PRODUCT_INGESTOR
+          parameters:
+            - name: id
+              type: integer
+              description: The data segment id

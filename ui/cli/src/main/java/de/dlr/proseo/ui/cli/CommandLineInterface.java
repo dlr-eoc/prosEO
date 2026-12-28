@@ -105,6 +105,14 @@ public class CommandLineInterface implements CommandLineRunner {
 	private OrderTemplateCommandRunner orderTemplateCommandRunner;
 	@Autowired
 	private DatatakeCommandRunner datatakeCommandRunner;
+	@Autowired
+	private DatatakeGroupCommandRunner datatakeGroupCommandRunner;
+	@Autowired
+	private DownlinkCommandRunner downlinkCommandRunner;
+	@Autowired
+	private GroundStationCommandRunner groundStationCommandRunner;
+	@Autowired
+	private DataSegmentCommandRunner dataSegmentCommandRunner;
 	
 	/** Indicator for interactive mode vs. running from input redirection */
 	public static boolean isInteractiveMode = true;
@@ -288,6 +296,18 @@ public class CommandLineInterface implements CommandLineRunner {
 				break;
 			case DatatakeCommandRunner.CMD_DATATAKE:
 				datatakeCommandRunner.executeCommand(command);
+				break;
+			case DatatakeGroupCommandRunner.CMD_DATATAKEGROUP:
+				datatakeGroupCommandRunner.executeCommand(command);
+				break;
+			case DownlinkCommandRunner.CMD_DOWNLINK:
+				downlinkCommandRunner.executeCommand(command);
+				break;
+			case GroundStationCommandRunner.CMD_GROUNDSTATION:
+				groundStationCommandRunner.executeCommand(command);
+				break;
+			case DataSegmentCommandRunner.CMD_DATASEGMENT:
+				dataSegmentCommandRunner.executeCommand(command);
 				break;
 			default:
 				String message = ProseoLogger.format(UIMessage.COMMAND_NOT_IMPLEMENTED, command.getName());

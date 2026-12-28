@@ -1,6 +1,6 @@
 package de.dlr.proseo.ui.cli;
 /**
- * DatatakeommandRunner.java
+ * DatatakeCommandRunner.java
  * 
  * (C) 2026 Dr. Bassler & Co. Managementberatung GmbH
  */
@@ -58,7 +58,7 @@ public class DatatakeCommandRunner {
 	private static final String OPTION_FORMAT = "format";
 	private static final String OPTION_FILE = "file";
 	
-	private static final String DATATAKES = "datatakes";
+	static final String DATATAKES = "datatakes";
 
 	private static final String MSG_CHECKING_FOR_MISSING_MANDATORY_ATTRIBUTES = "Checking for missing mandatory attributes ...";
 	private static final String PROMPT_NAME = "Datatake name (empty field cancels): ";
@@ -68,7 +68,7 @@ public class DatatakeCommandRunner {
 	private static final String PROMPT_DURATION = "Datatake observation duration in milliseconds (emtpy field cancels): ";	
 	private static final String PROMPT_IS_COMPLETE = "Completeness of downlink segments for datatake (empty field cancels): ";
 
-	private static final String URI_PATH_DATATAKES = "/datatakes";
+	static final String URI_PATH_DATATAKES = "/datatakes";
 	/** The user manager used by all command runners */
 	@Autowired
 	private LoginManager loginManager;
@@ -106,7 +106,7 @@ public class DatatakeCommandRunner {
 		try {
 			List<?> resultList = null;
 			resultList = serviceConnection.getFromService(serviceConfig.getDatatakeManagerUrl(),
-					URI_PATH_DATATAKES + "?mission=" + loginManager.getMission() + "&name=" + URLEncoder.encode(datatakeIdentifier, Charset.defaultCharset()),
+					URI_PATH_DATATAKES + "?mission=" + loginManager.getMission() + "&datatakeId=" + URLEncoder.encode(datatakeIdentifier, Charset.defaultCharset()),
 					List.class, loginManager.getUser(), loginManager.getPassword());
 			if (resultList.isEmpty()) {
 				throw new HttpClientErrorException(HttpStatus.NOT_FOUND);
@@ -334,7 +334,7 @@ public class DatatakeCommandRunner {
 		
 		/* Check whether datatake name is given */
 		if (!showCommand.getParameters().isEmpty()) {
-			requestURI += "&name=" + URLEncoder.encode(showCommand.getParameters().get(0).getValue(), Charset.defaultCharset());  // only one parameter expected
+			requestURI += "&datatakeId=" + URLEncoder.encode(showCommand.getParameters().get(0).getValue(), Charset.defaultCharset());  // only one parameter expected
 		}
 		
 		
@@ -379,14 +379,15 @@ public class DatatakeCommandRunner {
 			} 
 		} else {
 			// Must be a list of datatakes
-			String listFormat = "%-30s %-38s";
-			System.out.println(String.format(listFormat, "Name", "Mode"));
+			String listFormat = "%-20s %-28s %-16s";
+			System.out.println(String.format(listFormat, "Name", "Starttime", "Duration"));
 			for (Object resultObject: (new ObjectMapper()).convertValue(resultList, List.class)) {
 				if (resultObject instanceof Map) {
 					Map<?, ?> resultMap = (Map<?, ?>) resultObject;
 					System.out.println(String.format(listFormat,
-							resultMap.get("name"),
-							resultMap.get("processingMode")));
+							resultMap.get("datatakeId"),
+							resultMap.get("sensingStartTime"),
+							resultMap.get("datatakeDuration")));
 				}
 			}
 		}
@@ -460,7 +461,7 @@ public class DatatakeCommandRunner {
 				// Read datatake by user-defined name
 				List<?> resultList = null;
 				resultList = serviceConnection.getFromService(serviceConfig.getDatatakeManagerUrl(),
-						URI_PATH_DATATAKES + "?mission=" + loginManager.getMission() + "&name=" + URLEncoder.encode(updatedDatatake.getDatatakeId(), Charset.defaultCharset()),
+						URI_PATH_DATATAKES + "?mission=" + loginManager.getMission() + "&datatakeId=" + URLEncoder.encode(updatedDatatake.getDatatakeId(), Charset.defaultCharset()),
 						List.class, loginManager.getUser(), loginManager.getPassword());
 				if (resultList.isEmpty()) {
 					throw new HttpClientErrorException(HttpStatus.NOT_FOUND);
